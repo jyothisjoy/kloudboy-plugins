@@ -1,0 +1,25 @@
+---
+// A collection's index (/room/, /offers/, …): every published entry in this language, in the
+// editors' order. Offers whose end date has passed are left out.
+import { getEmDashCollection } from 'emdash';
+import { Image } from 'emdash/ui';
+import { pathFor } from '../lib/routes.mjs';
+
+const { collection, locale } = Astro.props;
+const { entries = [] } = await getEmDashCollection(collection, { locale, status: 'published' });
+const now = Date.now();
+const items = entries
+  .filter((e) => !(collection === 'offers' && e.data.valid_until && Date.parse(e.data.valid_until) < now))
+  .sort((a, b) => (a.data.sort_order ?? 0) - (b.data.sort_order ?? 0));
+---
+<ul class={`listing listing-${collection}`}>
+  {items.map((e) => (
+    <li>
+      <a href={pathFor(collection, e.data.slug ?? e.id, locale)}>
+        {e.data.featured_image && <Image image={e.data.featured_image} />}
+        <h2>{e.data.title}</h2>
+        {e.data.excerpt && <p>{e.data.excerpt}</p>}
+      </a>
+    </li>
+  ))}
+</ul>

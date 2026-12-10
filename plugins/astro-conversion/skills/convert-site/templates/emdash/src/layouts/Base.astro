@@ -1,0 +1,45 @@
+---
+// Page shell: language and direction, SEO tags from the entry's SEO panel (imported from
+// WordPress), hreflang alternates for the other languages, and the main menu for the language.
+// The conversion replaces the header and footer markup with the site's own.
+import { getHreflangAlternates, getMenu, getSiteSettings } from 'emdash';
+import { getSeoMeta } from 'emdash/seo';
+import LanguageSwitcher from '../components/LanguageSwitcher.astro';
+import { defaultLocale, localeInfo } from '../lib/routes.mjs';
+
+const { entry = null, collection = null, locale, title: pageTitle = '' } = Astro.props;
+const settings = await getSiteSettings();
+const siteUrl = import.meta.env.SITE ?? Astro.url.origin;
+const seo = entry ? getSeoMeta(entry, { siteTitle: settings?.title ?? '', siteUrl, path: Astro.url.pathname }) : null;
+const alternates = entry && collection ? await getHreflangAlternates(collection, entry.data.id, { siteUrl, trailingSlash: 'always' }) : [];
+const menu = await getMenu('primary', { locale });
+const { rtl } = localeInfo(locale);
+const indexable = import.meta.env.PUBLIC_INDEXABLE === 'true';
+---
+<!doctype html>
+<html lang={locale} dir={rtl ? 'rtl' : 'ltr'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seo?.title ?? pageTitle}</title>
+    {seo?.description && <meta name="description" content={seo.description} />}
+    {seo?.canonical && <link rel="canonical" href={seo.canonical} />}
+    {(!indexable || seo?.robots) && <meta name="robots" content={indexable ? seo?.robots : 'noindex, nofollow'} />}
+    {seo?.ogImage && <meta property="og:image" content={seo.ogImage} />}
+    <meta property="og:title" content={seo?.ogTitle ?? pageTitle} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="site-name" href={locale === defaultLocale ? '/' : `/${locale}/`}>{settings?.title}</a>
+      {menu && (
+        <nav aria-label="Main">
+          <ul>{menu.items.map((item) => <li><a href={item.url} target={item.target}>{item.label}</a></li>)}</ul>
+        </nav>
+      )}
+      <LanguageSwitcher entry={entry} collection={collection} locale={locale} />
+    </header>
+    <main><slot /></main>
+  </body>
+</html>

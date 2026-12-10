@@ -9,6 +9,13 @@
       "description": "Software factory: plan, build, test and review any project from a spec, with quality gates and a run dashboard.",
       "version": "0.2.0",
       "category": "development"
+    },
+    {
+      "name": "astro-conversion",
+      "source": "./plugins/astro-conversion",
+      "description": "Convert a WordPress site into an Astro site with URL, content, SEO and visual parity gates, or an editable EmDash site for hotels on Dokploy, then launch it safely.",
+      "version": "0.1.0",
+      "category": "development"
     }
   ]
 }

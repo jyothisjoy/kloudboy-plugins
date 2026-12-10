@@ -1,0 +1,44 @@
+{
+  "name": "astro-conversion-kit",
+  "version": "0.1.0",
+  "description": "Agent Skills that convert a live website into a static Astro site, with parity gates.",
+  "keywords": [
+    "wordpress",
+    "astro",
+    "wordpress-to-astro",
+    "static-site",
+    "website-migration",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "seo",
+    "playwright"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ethanplusai/astro-conversion-kit.git"
+  },
+  "homepage": "https://github.com/ethanplusai/astro-conversion-kit#readme",
+  "bugs": {
+    "url": "https://github.com/ethanplusai/astro-conversion-kit/issues"
+  },
+  "author": "Ethan Rogers",
+  "private": true,
+  "engines": {
+    "node": ">=22.23.4 <23 || >=24.22.1"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:e2e": "node --test test/e2e/*.test.mjs",
+    "hygiene": "node scripts/hygiene.mjs --dir ."
+  },
+  "dependencies": {
+    "css-tree": "3.2.1",
+    "parse5": "8.0.1",
+    "pixelmatch": "8.0.0",
+    "playwright": "1.64.1",
+    "pngjs": "7.0.0"
+  }
+}

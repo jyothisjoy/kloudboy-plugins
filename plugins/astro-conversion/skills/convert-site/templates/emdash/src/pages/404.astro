@@ -1,0 +1,6 @@
+---
+import Base from '../layouts/Base.astro';
+import { defaultLocale } from '../lib/routes.mjs';
+Astro.response.status = 404;
+---
+<Base locale={defaultLocale} title="Page not found"><h1>Page not found</h1></Base>

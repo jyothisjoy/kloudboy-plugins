@@ -1,0 +1,15 @@
+---
+// Pages, facilities, places nearby and blog posts: title, main image, text, gallery, booking link.
+import { Image, PortableText } from 'emdash/ui';
+const { entry, t } = Astro.props;
+const d = entry.data;
+---
+<article class="entry">
+  <h1>{d.title}</h1>
+  {d.featured_image && <Image image={d.featured_image} />}
+  {d.opening_hours && <p class="hours">{d.opening_hours}</p>}
+  {d.distance && <p class="distance">{d.distance}</p>}
+  {d.body && <PortableText value={d.body} />}
+  {d.gallery?.length > 0 && <div class="gallery">{d.gallery.map((g) => g.image && <Image image={g.image} />)}</div>}
+  {d.booking_url && <a class="book" href={d.booking_url}>{t('entry.book', 'Book now')}</a>}
+</article>

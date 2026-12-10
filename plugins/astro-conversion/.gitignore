@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env*
+test/tmp/
+review/
+capture/screens/
+*.log
+.DS_Store
+# planning and session material never enters history
+docs/superpowers/
+.superpowers/
+.agents/
+.claude/worktrees/
