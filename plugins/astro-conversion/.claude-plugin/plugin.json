@@ -1,6 +1,6 @@
 {
   "name": "astro-conversion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Convert a WordPress site (or any live site) into an Astro site with URL, content, SEO and visual parity gates, or an editable EmDash site for hotels, then launch it safely.",
   "author": { "name": "Ethan Rogers; WordPress MCP and EmDash additions by Kloudboy Technologies" },
   "license": "MIT",
