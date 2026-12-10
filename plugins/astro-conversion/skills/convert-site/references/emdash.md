@@ -26,7 +26,8 @@ importer are hidden from its menu.
 
 ## 1. Read the content (read-only)
 
-The capture's MCP step with `--content` keeps each post's content as well:
+The capture's MCP step with `--content` keeps each post's content, and every Elementor form on a
+page or in a published template (header, footer, popup), as well:
 
     node $KIT/skills/capture-site/scripts/wp-mcp.mjs $LIVE --out capture --claude-config <server> --content
 
@@ -42,12 +43,13 @@ This copies `templates/emdash` into `SITE` and writes, from `capture/wp-mcp/`:
   their WordPress URL and copied into the site's uploads at import.
 - `seed/seo.json`: the SEO title, description, canonical, image and noindex of every entry whose
   values are literal text (a title template with `%variables%` is left to EmDash's own default).
+- `seed/forms.json`: every Elementor form as a form of the EmDash forms plugin (see Forms below).
 - `src/emdash-routes.json`: the languages, each collection's URL prefix (the folder most of its
   WordPress URLs share, such as `/room/`), and the exact WordPress path of every entry the prefix
   does not give, so every old URL still answers.
 - `emdash-import-report.json`: counts, and everything left out or worth a look, with the reason:
   regex and off-site redirects (make them host rules), a second translation of one post in one
-  language (imported unlinked), posts with no content.
+  language (imported unlinked), posts with no content, and for forms what did not carry over.
 
 Text comes from the post content WordPress stores for Elementor pages, converted to rich text:
 headings, paragraphs, lists, links, bold and italic and images. On rooms, offers and facilities
@@ -67,10 +69,45 @@ Generate the encryption key once per site and keep it outside the repository:
     cd $SITE && npm install && npm run import && npm run dev
 
 `npm run import` applies the seed (migrations, content, menus, redirects, image downloads), then
-the SEO fields, into `data/`. It is safe to run again: what exists is skipped. The first visit to
+the SEO fields and the forms, into `data/`. It is safe to run again: what exists is skipped. The first visit to
 `/_emdash/admin` runs the setup wizard, which creates the first admin; invite the team from the
 admin's Users page. `IMPORT_SKIP_MEDIA=1` (or `--skip-media`) keeps images on the old site's URLs
 for a quick look.
+
+## Forms
+
+The template runs the official forms plugin (`@emdash-cms/plugin-forms`): editors build and
+change forms under **Forms** in the admin, and read, star, export and delete what people sent
+under **Submissions**. Each Elementor form is imported with:
+
+- its fields (text, email, phone, long text, number, date, URL, select, radio, checkboxes,
+  acceptance, upload, hidden; a time or password field becomes text), required marks, half-width
+  columns, and Elementor steps as pages of a multi-step form;
+- the addresses of the "Email" action (to, cc, bcc) as the notification recipients, and of a
+  second email to fixed addresses as more recipients; a second email to the submitter's own
+  address (`[field id="email"]`) becomes the autoresponder, when it has text besides
+  `[all-fields]`;
+- the success message, the "Redirect" URL, the submit button text, and a webhook;
+- a honeypot against spam. reCAPTCHA does not carry over: switch the form to Turnstile in its
+  settings (the site key and secret go in the plugin's settings in the admin) if spam gets
+  through.
+
+A form on a page goes at the end of that page's text, where an editor can move it. A form in a
+template (a footer newsletter, a popup) is listed in the report under `forms.inLayouts`: place it
+in the layout with the plugin's `<Form id="<slug>" />` component from
+`@emdash-cms/plugin-forms/ui`. Mailchimp and other integration actions are reported; connect
+them through the form's webhook. Shortcode forms (Contact Form 7, WPForms, Gravity Forms) are
+listed under `forms.unsupported` and rebuilt in the admin by hand.
+
+Email goes out through the SMTP plugin (`emdash-smtp`): after the first login, open its page in
+the admin, choose the provider (any SMTP server, Google Workspace, Microsoft 365, SES, Mailgun,
+Postmark and others), enter the login and the "from" address there, and send its test email. Until it is set up,
+submissions are saved but nobody is notified. Test a form only with the address the person gave
+at intake as the recipient.
+
+A redirect to the site's own thank-you page keeps the live address (`https://<host>/thank-you/`):
+right after launch, but on staging it leads to the live site. Forms only accept posts from the
+site's own address, so `EMDASH_SITE_URL` must be the address people open (step 5).
 
 ## 4. Templates
 
@@ -97,7 +134,8 @@ completed import it imports `seed/`, then starts the server on port 4321. `/heal
    from the repository (`compose.yaml`), or an **Application** with build type Dockerfile and a
    volume mount at `/app/data`.
 2. Environment: `EMDASH_SITE_URL` (the staging URL first), `EMDASH_ENCRYPTION_KEY`,
-   `PUBLIC_INDEXABLE=false` until launch. Set them in Dokploy's Environment tab, never in the
+   `PUBLIC_INDEXABLE=false` until launch. `EMDASH_SITE_URL` must be the exact address people open
+   (with https): forms refuse posts from any other. Set them in Dokploy's Environment tab, never in the
    repository.
 3. Domain: the staging host, port 4321, HTTPS on. Deploy, then open `/_emdash/admin` once to create
    the first admin.
@@ -109,7 +147,8 @@ redeploy. DNS stays the person's to move, as in `runbook.md`.
 
 ## What this does not do
 
-- Elementor layouts, popups and forms are rebuilt in the templates, not imported.
+- Elementor layouts and popups are rebuilt in the templates, not imported. Forms are imported
+  (above), but a form in a template is placed in the layout by hand.
 - Redirects with regex or partial matches are listed, not imported: add them as host rules
   (Dokploy's Redirects tab, or Traefik middleware) or as EmDash redirects by hand.
 - Taxonomies and comments are not imported.

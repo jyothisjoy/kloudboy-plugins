@@ -15,8 +15,9 @@ const HELP = `Usage: node init-emdash.mjs --dir <path> --capture <dir> [options]
 
 Copies the EmDash site template into <path> (new, or holding nothing but .git, .gitignore, a
 README, capture/ and .conversion/), then writes the WordPress import into it: seed/seed.json,
-seed/seo.json, src/emdash-routes.json and emdash-import-report.json. Run npm install in <path>,
-then npm run import (or let the container import on its first start) and npm run dev.
+seed/seo.json, seed/forms.json, src/emdash-routes.json and emdash-import-report.json. Run npm
+install in <path>, then npm run import (or let the container import on its first start) and
+npm run dev.
 
 Options:
   --dir <path>          the site folder (required)
@@ -55,11 +56,12 @@ export function scaffoldEmdash({ dir, dump, origin, skipTypes = [], siteText = n
     const p = join(dir, file);
     if (existsSync(p)) writeFileSync(p, fill(readFileSync(p, 'utf8')));
   }
-  const { seed, seo, routes, report } = buildSeed({ dump, origin, skipTypes, siteText });
+  const { seed, seo, forms, routes, report } = buildSeed({ dump, origin, skipTypes, siteText });
   for (const d of ['seed', 'src']) mkdirSync(join(dir, d), { recursive: true });
   const write = (file, data) => writeFileSync(join(dir, file), `${JSON.stringify(data, null, 2)}\n`);
   write('seed/seed.json', seed);
   write('seed/seo.json', seo);
+  write('seed/forms.json', forms);
   write('src/emdash-routes.json', routes);
   write('emdash-import-report.json', report);
   return report;
@@ -90,9 +92,9 @@ function main() {
     const dir = resolve(opts.dir);
     const report = scaffoldEmdash({ dir, dump, origin, skipTypes: (opts['skip-types'] ?? '').split(',').map((s) => s.trim()).filter(Boolean), siteText });
     const counts = Object.entries(report.imported).map(([k, v]) => `${v} ${k}`).join(', ');
-    console.log(`EmDash site in ${dir}: ${counts}; ${report.menus} menus, ${report.redirects.imported} redirects, ${report.seo} SEO records.`);
+    console.log(`EmDash site in ${dir}: ${counts}; ${report.menus} menus, ${report.redirects.imported} redirects, ${report.seo} SEO records, ${report.forms.imported} forms.`);
     console.log(`Next: cd ${dir} && npm install && npm run import && npm run dev (admin at /_emdash/admin).`);
-    if (report.redirects.skipped.length || report.review.length) console.log('Items to review are listed in emdash-import-report.json.');
+    if (report.redirects.skipped.length || report.review.length || report.forms.notes.length || report.forms.inLayouts.length) console.log('Items to review are listed in emdash-import-report.json.');
   } catch (err) {
     console.error(err.message);
     process.exit(2);

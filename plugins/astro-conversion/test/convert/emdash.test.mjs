@@ -9,6 +9,8 @@ import { extractFields, HOTEL_COLLECTIONS, seedCollection } from '../../skills/c
 import { buildSeed, localPath, seoFrom } from '../../skills/convert-site/scripts/emdash-seed.mjs';
 import { scaffoldEmdash } from '../../skills/convert-site/scripts/init-emdash.mjs';
 import { applySeo } from '../../skills/convert-site/templates/emdash/scripts/apply-seo.mjs';
+import { applyForms } from '../../skills/convert-site/templates/emdash/scripts/apply-forms.mjs';
+import { elementorFormToEmdash, fieldName } from '../../skills/convert-site/scripts/lib/emdash-forms.mjs';
 
 const ORIGIN = 'https://hotel.example.com';
 const RESERVED = ['id', 'slug', 'status', 'author_id', 'primary_byline_id', 'created_at', 'updated_at', 'published_at', 'scheduled_at', 'deleted_at', 'version', 'live_revision_id', 'draft_revision_id', 'terms', 'bylines', 'byline'];
@@ -174,6 +176,86 @@ test('applySeo writes by slug and language and keeps edited entries', () => {
   assert.equal(db.prepare("SELECT seo_no_index n FROM _emdash_seo WHERE content_id = 'a'").get().n, 1);
   assert.equal(applySeo(db, rows).kept, 2);
   assert.equal(applySeo(db, rows, { force: true }).written, 2);
+});
+
+const CONTACT = {
+  form_name: 'New Form',
+  form_fields: [
+    { custom_id: 'name', field_label: 'Name', placeholder: 'Name', width: '50' },
+    { custom_id: 'email', field_type: 'email', required: 'true', field_label: 'Email' },
+    { custom_id: 'topic', field_type: 'select', field_label: 'Topic', field_options: 'Rooms|rooms\nEvents' },
+    { custom_id: 'message', field_type: 'textarea', field_label: 'Message' },
+    { custom_id: 'field_b8', field_type: 'honeypot', field_label: 'Website' },
+    { custom_id: 'field_74', field_type: 'recaptcha_v3', field_label: 'Captcha' },
+  ],
+  button_text: 'Send',
+  success_message: 'Thanks!',
+  submit_actions: ['save-to-database', 'email', 'email2', 'redirect', 'mailchimp'],
+  email_to: 'info@example.com, desk@example.com',
+  email_to_bcc: 'audit@example.com',
+  email_to_2: '[field id="email"]',
+  email_subject_2: 'We got your message',
+  email_content_2: 'Dear guest,<br>we will reply soon. [all-fields]',
+  redirect_to: '/thank-you/',
+};
+
+test('elementorFormToEmdash maps fields, recipients, the confirmation email and the redirect', () => {
+  const { definition: d, notes } = elementorFormToEmdash(CONTACT, { name: 'Contact form', slug: 'contact-us', origin: ORIGIN });
+  assert.deepEqual(d.pages[0].fields.map((f) => [f.name, f.type, f.required, f.width]), [
+    ['name', 'text', false, 'half'], ['email', 'email', true, 'full'], ['topic', 'select', false, 'full'], ['message', 'textarea', false, 'full'],
+  ]);
+  assert.deepEqual(d.pages[0].fields[2].options, [{ label: 'Rooms', value: 'rooms' }, { label: 'Events', value: 'Events' }]);
+  assert.deepEqual(d.settings.notifyEmails, ['info@example.com', 'desk@example.com', 'audit@example.com']);
+  assert.deepEqual(d.settings.autoresponder, { subject: 'We got your message', body: 'Dear guest,\nwe will reply soon.' });
+  assert.equal(d.settings.redirectUrl, `${ORIGIN}/thank-you/`);
+  assert.equal(d.settings.submitLabel, 'Send');
+  assert.equal(d.settings.confirmationMessage, 'Thanks!');
+  assert.equal(d.settings.spamProtection, 'honeypot');
+  assert.ok(notes.some((n) => /reCAPTCHA/.test(n)) && notes.some((n) => /mailchimp/.test(n)));
+});
+
+test('elementorFormToEmdash: steps become pages, a second email to a fixed address is one more recipient', () => {
+  const { definition: d } = elementorFormToEmdash({
+    form_fields: [
+      { custom_id: 'a', field_label: 'A' }, { field_type: 'step', field_label: 'Details' }, { custom_id: 'b', field_type: 'acceptance', acceptance_text: 'I agree', required: 'true' },
+    ],
+    email_to: 'not an address', email_to_2: 'ops@example.com', submit_actions: ['email', 'email2'],
+  }, { name: 'X', slug: 'x', origin: ORIGIN });
+  assert.equal(d.pages.length, 2);
+  assert.equal(d.pages[1].title, 'Details');
+  assert.deepEqual(d.pages[1].fields[0], { id: 'b', type: 'checkbox', label: 'I agree', name: 'b', required: true, width: 'full' });
+  assert.deepEqual(d.settings.notifyEmails, ['ops@example.com']);
+  assert.equal(d.settings.nextLabel, 'Next');
+  assert.equal(elementorFormToEmdash({ form_fields: [{ field_type: 'html' }] }, { name: 'Y', slug: 'y', origin: ORIGIN }).definition, null);
+  const used = new Set();
+  assert.deepEqual([fieldName('1st name', used), fieldName('name', used), fieldName('name', used), fieldName('', used)], ['st_name', 'name', 'name_2', 'field']);
+});
+
+test('buildSeed puts a page form into the page body and lists a footer form for the layout', () => {
+  const d = dump();
+  d.forms = { forms: [
+    { post_id: 20, element_id: 'e1', settings: CONTACT },
+    { post_id: 15, element_id: 'e2', settings: { ...CONTACT, form_name: 'Contact' } },
+    { post_id: 900, element_id: 'e3', template_title: 'Footer', template_type: 'footer', settings: { form_name: 'Newsletter', form_fields: [{ custom_id: 'email', field_type: 'email', field_label: 'Email' }] } },
+  ], unsupported: [{ post_id: 21, widget_type: 'shortcode', reason: 'a shortcode form plugin' }] };
+  const { seed, forms, report } = buildSeed({ dump: d, origin: ORIGIN });
+  assert.deepEqual(forms.map((f) => [f.id, f.data.name]), [['about-us', 'About & Us form'], ['contact-ar', 'Contact (ar)'], ['newsletter', 'Newsletter']]);
+  const about = seed.content.pages.find((e) => e.slug === 'about-us');
+  assert.deepEqual(about.data.body.at(-1), { _type: 'emdash-form', _key: 'form-e1', formId: 'about-us' });
+  assert.equal(report.forms.imported, 3);
+  assert.equal(report.forms.onPages, 2);
+  assert.deepEqual(report.forms.inLayouts.map((l) => l.form), ['newsletter']);
+  assert.equal(report.forms.unsupported.length, 1);
+});
+
+test('applyForms writes each form once and keeps forms already there', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE _plugin_storage (plugin_id TEXT, collection TEXT, id TEXT, data TEXT, created_at TEXT, updated_at TEXT, revision TEXT DEFAULT '0', PRIMARY KEY (plugin_id, collection, id));
+    INSERT INTO _plugin_storage (plugin_id, collection, id, data) VALUES ('emdash-forms', 'forms', '01EDITED', '{"slug":"newsletter"}');`);
+  const forms = [{ id: 'contact-us', data: { slug: 'contact-us', name: 'Contact' } }, { id: 'newsletter', data: { slug: 'newsletter', name: 'N' } }];
+  assert.deepEqual(applyForms(db, forms), { written: 1, kept: 1 });
+  assert.deepEqual(applyForms(db, forms), { written: 0, kept: 2 });
+  assert.equal(JSON.parse(db.prepare("SELECT data FROM _plugin_storage WHERE id = 'contact-us'").get().data).name, 'Contact');
 });
 
 test('the template pins its dependencies exactly', () => {

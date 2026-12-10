@@ -33,6 +33,8 @@ Read a WordPress site's MCP endpoint (read-only tools only) into <dir>/wp-mcp/, 
                      for: capture.mjs <origin> --out <dir> --seed-file <dir>/wp-mcp/seeds.txt
   summary.json       counts, the tools the site offers, and every call that failed
   content/<type>.json { <post id>: raw post content }, only with --content (for emdash-seed.mjs)
+  forms.json         { forms: every Elementor form widget with its settings, unsupported:
+                     shortcode forms }, only with --content
 
 Credentials, first match wins (never printed, never written):
   --claude-config <name>  the MCP server <name> from Claude Code's config (~/.claude.json,
@@ -46,8 +48,9 @@ Credentials, first match wins (never printed, never written):
   --mcp-url <url>       the endpoint, overriding the config and WP_MCP_URL
   --skip-types <a,b>    post types never seeded (default: ${DEFAULT_SKIP.join(', ')}
                         and every non-public type)
-  --content             also keep every post's raw content in content/<type>.json, for an
-                        EmDash import (larger answers, so 20 posts per call instead of 100)
+  --content             also keep every post's raw content in content/<type>.json and every
+                        Elementor form in forms.json, for an EmDash import (larger answers, so
+                        20 posts per call instead of 100, and one call per Elementor page)
   --delay <ms>          time between calls (default 400)
   --help                show this help
 
@@ -244,6 +247,35 @@ export async function dumpWpMcp({ origin, outDir, client, skipTypes = DEFAULT_SK
   }
   write('posts.json', posts);
 
+  // With --content, the Elementor forms too (pages and published templates such as footers and
+  // popups), for the EmDash import. Shortcode forms (Contact Form 7, WPForms...) are only listed.
+  const forms = { forms: [], unsupported: [] };
+  if (content && has('elementor-get-structure')) {
+    const targets = [];
+    for (const [type, list] of Object.entries(posts)) {
+      for (const p of list) if (p.elementor?.built_with_elementor) targets.push({ post_id: p.id, post_type: type, language: p.language ?? null, link: p.link ?? null });
+    }
+    if (has('elementor-list-templates')) {
+      const templates = await attempt('elementor templates', () => allPages(client, 'elementor-list-templates', {}, 'templates', 100), []);
+      for (const t of templates) {
+        if (t.status === 'publish' && !['kit', 'loop-item'].includes(t.template_type)) {
+          targets.push({ post_id: t.id, post_type: 'elementor_library', template_type: t.template_type, template_title: t.title, language: null, link: null });
+        }
+      }
+    }
+    for (const target of targets) {
+      const structure = await attempt(`forms (${target.post_id})`, () => client.call('elementor-get-structure', { post_id: target.post_id, widgets_only: true, search: 'form', include_settings: true }), null);
+      for (const el of structure?.elements ?? []) {
+        if (el.widget_type === 'form') forms.forms.push({ ...target, element_id: el.id, settings: el.settings ?? {} });
+        else if (/\[(contact-form-7|wpforms|gravityform|formidable|ninja_form|fluentform)/i.test(JSON.stringify(el.settings ?? {}))) {
+          forms.unsupported.push({ ...target, element_id: el.id, widget_type: el.widget_type, reason: 'a shortcode form plugin, not an Elementor form' });
+        }
+      }
+    }
+    log(`  forms: ${forms.forms.length} Elementor forms in ${targets.length} pages and templates`);
+  }
+  if (content) write('forms.json', forms);
+
   const seo = {};
   if (has('seo-get-posts')) {
     for (const type of Object.keys(posts)) {
@@ -306,6 +338,7 @@ export async function dumpWpMcp({ origin, outDir, client, skipTypes = DEFAULT_SK
       media: media.length,
       seedPages: seeds.pages.length,
       seedRedirects: seeds.redirectSources.length,
+      forms: forms.forms.length,
     },
     skippedTypes: [...skip],
     content,

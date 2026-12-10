@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Load the WordPress import into the site's database: the EmDash seed (content model, content in
 // every language, menus, redirects; images downloaded from the live WordPress site into the
-// uploads folder), then the SEO fields. Safe to run again: existing entries are skipped.
+// uploads folder), then the SEO fields and the forms. Safe to run again: what exists is kept.
 // Usage: node scripts/import.mjs [--skip-media] [--on-conflict skip|update]
 // DATA_DIR (default ./data) holds emdash.db and uploads/.
 import { spawnSync } from 'node:child_process';
@@ -24,6 +24,8 @@ export function runImport({ dataDir = process.env.DATA_DIR ?? './data', skipMedi
   if (seed.status !== 0) return seed.status ?? 1;
   const seo = spawnSync(process.execPath, ['scripts/apply-seo.mjs', '--database', join(dataDir, 'emdash.db')], { stdio: 'inherit' });
   if (seo.status !== 0) return seo.status ?? 1;
+  const forms = spawnSync(process.execPath, ['scripts/apply-forms.mjs', '--database', join(dataDir, 'emdash.db')], { stdio: 'inherit' });
+  if (forms.status !== 0) return forms.status ?? 1;
   writeFileSync(join(dataDir, MARKER), `${new Date().toISOString()}\n`);
   return 0;
 }

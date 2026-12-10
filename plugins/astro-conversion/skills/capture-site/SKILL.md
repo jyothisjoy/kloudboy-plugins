@@ -82,8 +82,8 @@ source. Run each step as its own command, in this order:
    Exit 3 (unreachable or credentials refused) is not a stop: note it and capture without it.
    Then pass the seeds to the capture below with `--seed-file capture/wp-mcp/seeds.txt`.
    For an editable EmDash site (`convert-site`'s `references/emdash.md`), add `--content`:
-   each post's stored content is kept too, in `capture/wp-mcp/content/<type>.json`, for the
-   import.
+   each post's stored content is kept too, in `capture/wp-mcp/content/<type>.json`, and every
+   Elementor form in `capture/wp-mcp/forms.json`, for the import.
 
 2. **Capture.** Discovery is the sitemaps (every `Sitemap:` line in robots.txt, plus the
    platform's default index), the REST lists (WordPress, when the fingerprint finds
@@ -319,7 +319,7 @@ redirects to a captcha path. Every page then looks the same, so a capture of it 
                           { url, skipped: "excluded" } for one under an --exclude prefix
     wp-mcp/               only when wp-mcp.mjs ran: status, post-types, posts, seo, redirects,
                           languages, custom-code, menus, media, site-settings, seeds.txt,
-                          content/<type>.json (only with --content),
+                          content/<type>.json and forms.json (only with --content),
                           summary.json (counts, tools, failed calls) and, after
                           wp-mcp-check.mjs, check.json; never the credential
     feeds/ robots.txt wp-rest/ wayback-unverified.txt meta.json state.json

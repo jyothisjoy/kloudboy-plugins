@@ -1,7 +1,11 @@
 {
   "name": "kloudboy",
-  "owner": { "name": "Kloudboy Technologies" },
-  "metadata": { "description": "Kloudboy's private Claude Code plugins." },
+  "owner": {
+    "name": "Kloudboy Technologies"
+  },
+  "metadata": {
+    "description": "Kloudboy's private Claude Code plugins."
+  },
   "plugins": [
     {
       "name": "factory",
@@ -14,7 +18,7 @@
       "name": "astro-conversion",
       "source": "./plugins/astro-conversion",
       "description": "Convert a WordPress site into an Astro site with URL, content, SEO and visual parity gates, or an editable EmDash site for hotels on Dokploy, then launch it safely.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "development"
     }
   ]

@@ -3,9 +3,11 @@
 import { readFileSync } from 'node:fs';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
+import { formsPlugin } from '@emdash-cms/plugin-forms';
 import { defineConfig } from 'astro/config';
 import emdash, { local } from 'emdash/astro';
 import { sqlite } from 'emdash/db';
+import { emdashSmtp } from 'emdash-smtp';
 
 const routes = JSON.parse(readFileSync(new URL('./src/emdash-routes.json', import.meta.url), 'utf8'));
 const dataDir = process.env.DATA_DIR ?? './data';
@@ -31,6 +33,9 @@ export default defineConfig({
       storage: local({ directory: `${dataDir}/uploads`, baseUrl: '/_emdash/api/media/file' }),
       // The team edits offers, rooms, facilities, pages and site text; the rest stays out of the way.
       admin: { hiddenNavItems: ['comments', 'widgets', 'sections', 'bylines', 'import'] },
+      // Forms (imported from WordPress) and the email that sends their notifications: the SMTP
+      // server and its login are entered in the admin, never in the repository.
+      plugins: [formsPlugin({ defaultSpamProtection: 'honeypot' }), emdashSmtp()],
     }),
   ],
 });

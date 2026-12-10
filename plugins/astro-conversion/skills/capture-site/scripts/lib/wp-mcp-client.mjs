@@ -16,6 +16,8 @@ export const READ_ONLY_TOOLS = new Set([
   'list-menus',
   'list-media',
   'get-site-settings',
+  'elementor-list-templates',
+  'elementor-get-structure',
 ]);
 
 export const PROTOCOL_VERSION = '2025-06-18';

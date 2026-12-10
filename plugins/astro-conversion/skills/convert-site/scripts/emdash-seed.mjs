@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { assertNodeVersion } from './lib/node-version.mjs';
+import { elementorFormToEmdash } from './lib/emdash-forms.mjs';
 import { collectionForType, extractFields, HOTEL_COLLECTIONS, seedCollection } from './lib/emdash-hotel.mjs';
 
 const HELP = `Usage: node emdash-seed.mjs --capture <dir> --out <site dir> [options]
@@ -20,6 +21,7 @@ Reads <capture>/wp-mcp/ (from wp-mcp.mjs --content) and writes, under <site dir>
   seed/seed.json            the EmDash seed: collections, content in every language, menus,
                             redirects, settings
   seed/seo.json             per-entry SEO fields, applied by scripts/apply-seo.mjs after the seed
+  seed/forms.json           the Elementor forms as EmDash forms, applied by scripts/apply-forms.mjs
   src/emdash-routes.json    locales, each collection's URL prefix, and exact paths kept from WordPress
   emdash-import-report.json counts, and every post, menu item or redirect left out, with the reason
 
@@ -96,10 +98,10 @@ const majority = (values) => {
 };
 
 export function buildSeed({ dump, origin, skipTypes = [], siteText = null }) {
-  const { posts = {}, content = {}, media = [], seo = {}, redirects = [], menus = [], languages = null, settings = null, status = null } = dump;
+  const { posts = {}, content = {}, media = [], seo = {}, redirects = [], menus = [], languages = null, settings = null, status = null, forms = null } = dump;
   const { defaultLocale, locales } = localesFrom(languages, settings);
   const localeCodes = new Set(locales.map((l) => l.code));
-  const report = { imported: {}, skipped: [], review: [], media: { referenced: 0, missing: 0 }, seo: 0, menus: 0, redirects: { imported: 0, skipped: [] } };
+  const report = { imported: {}, skipped: [], review: [], media: { referenced: 0, missing: 0 }, seo: 0, menus: 0, redirects: { imported: 0, skipped: [] }, forms: { imported: 0, onPages: 0, inLayouts: [], notes: [], unsupported: [] } };
 
   const mediaById = new Map(media.map((m) => [Number(m.attachment_id ?? m.id), m]));
   const mediaByUrl = new Map(media.map((m) => [m.url, m]));
@@ -219,6 +221,40 @@ export function buildSeed({ dump, origin, skipTypes = [], siteText = null }) {
     if (s) seoRows.push({ collection: c.slug, slug: p.slug, locale, ...s });
   }
 
+  // Forms: each Elementor form becomes an EmDash form; one on a page goes at the end of that
+  // entry's text, one in a template (footer, popup) is listed for the layout.
+  const seedForms = [];
+  const formSlugs = new Set();
+  const uniqueSlug = (base) => {
+    const root = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'form';
+    let s = root;
+    for (let n = 2; formSlugs.has(s); n += 1) s = `${root}-${n}`;
+    formSlugs.add(s);
+    return s;
+  };
+  for (const f of forms?.forms ?? []) {
+    const page = seedIdOf.get(Number(f.post_id));
+    const where = page ? `${page.c.slug}/${page.locale}/${page.slug}` : `template "${f.template_title ?? f.post_id}"`;
+    const label = String(f.settings?.form_name ?? '').trim();
+    const generic = !label || /^new form$/i.test(label);
+    const title = page ? page.data.title : f.template_title ?? `Template ${f.post_id}`;
+    const locale = page?.locale ?? defaultLocale;
+    const slug = uniqueSlug(`${generic ? (page ? page.slug : title) : label}${locale !== defaultLocale ? `-${locale}` : ''}`);
+    const name = `${generic ? `${title} form` : label}${locale !== defaultLocale ? ` (${locale})` : ''}`;
+    const { definition, notes } = elementorFormToEmdash(f.settings, { name, slug, origin });
+    for (const note of notes) report.forms.notes.push({ form: slug, where, note });
+    if (!definition) continue;
+    seedForms.push({ id: slug, data: definition });
+    report.forms.imported += 1;
+    if (page && page.c.fields.some((fd) => fd.slug === 'body')) {
+      page.data.body = [...(Array.isArray(page.data.body) ? page.data.body : []), { _type: 'emdash-form', _key: `form-${f.element_id}`, formId: slug }];
+      report.forms.onPages += 1;
+    } else {
+      report.forms.inLayouts.push({ form: slug, template: f.template_title ?? null, type: f.template_type ?? null, note: 'shown on many pages: place it in the layout' });
+    }
+  }
+  report.forms.unsupported = (forms?.unsupported ?? []).map((u) => ({ post: u.post_id, widget: u.widget_type, reason: u.reason }));
+
   const content_ = {};
   for (const [slug, list] of entries) {
     content_[slug] = [...list.filter((e) => !e.translationOf), ...list.filter((e) => e.translationOf)];
@@ -328,7 +364,7 @@ export function buildSeed({ dump, origin, skipTypes = [], siteText = null }) {
     home: { collection: 'pages', slug: 'home' },
     paths,
   };
-  return { seed: seedFile, seo: seoRows, routes, report };
+  return { seed: seedFile, seo: seoRows, forms: seedForms, routes, report };
 }
 
 export function readDump(captureDir) {
@@ -347,6 +383,7 @@ export function readDump(captureDir) {
     languages: readJson(join(dir, 'languages.json'), null),
     settings: readJson(join(dir, 'site-settings.json'), null),
     status: readJson(join(dir, 'status.json'), null),
+    forms: readJson(join(dir, 'forms.json'), null),
     summary: readJson(join(dir, 'summary.json'), {}),
   };
 }
@@ -378,17 +415,18 @@ function main() {
     process.exit(2);
   }
   const siteText = opts['site-text'] ? readJson(resolve(opts['site-text']), null) : null;
-  const { seed, seo, routes, report } = buildSeed({ dump, origin, skipTypes: (opts['skip-types'] ?? '').split(',').map((s) => s.trim()).filter(Boolean), siteText });
+  const { seed, seo, forms, routes, report } = buildSeed({ dump, origin, skipTypes: (opts['skip-types'] ?? '').split(',').map((s) => s.trim()).filter(Boolean), siteText });
   const out = resolve(opts.out);
   mkdirSync(join(out, 'seed'), { recursive: true });
   mkdirSync(join(out, 'src'), { recursive: true });
   const write = (file, data) => writeFileSync(join(out, file), `${JSON.stringify(data, null, 2)}\n`);
   write('seed/seed.json', seed);
   write('seed/seo.json', seo);
+  write('seed/forms.json', forms);
   write('src/emdash-routes.json', routes);
   write('emdash-import-report.json', report);
   const counts = Object.entries(report.imported).map(([k, v]) => `${v} ${k}`).join(', ');
-  console.log(`Seed written to ${join(out, 'seed', 'seed.json')}: ${counts || 'no content'}; ${report.menus} menus, ${report.redirects.imported} redirects, ${report.seo} SEO records.`);
+  console.log(`Seed written to ${join(out, 'seed', 'seed.json')}: ${counts || 'no content'}; ${report.menus} menus, ${report.redirects.imported} redirects, ${report.seo} SEO records, ${report.forms.imported} forms.`);
   if (report.redirects.skipped.length) console.log(`${report.redirects.skipped.length} redirect rule(s) not imported; listed in emdash-import-report.json.`);
   if (report.review.length) console.log(`${report.review.length} item(s) to review; listed in emdash-import-report.json.`);
   if (!Object.values(dump.content).some((m) => Object.keys(m).length)) console.log('No post content in the dump: run wp-mcp.mjs with --content, or the entries import with titles only.');

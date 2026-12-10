@@ -32,7 +32,7 @@ const POSTS = {
   page: [
     { id: 1, link: `${ORIGIN}/`, language: 'en', translations: { en: 1, de: 2 } },
     { id: 2, link: `${ORIGIN}/de/`, language: 'de', translations: { en: 1, de: 2 } },
-    { id: 3, link: `${ORIGIN}/about-us/`, language: 'en', translations: {} },
+    { id: 3, link: `${ORIGIN}/about-us/`, language: 'en', translations: {}, elementor: { built_with_elementor: true } },
     { id: 4, link: `${ORIGIN}/gone/`, language: 'en', translations: {} },
     { id: 11, link: `${ORIGIN}/checkout/`, language: 'en', translations: {} },
   ],
@@ -58,7 +58,7 @@ const SEO = [
 // A stub of the WordPress MCP Adapter: JSON-RPC over POST, a session id, paged tools/list,
 // list-posts answered as an SSE stream, and 401 without the right Authorization header.
 function startMcp({ requests = [] } = {}) {
-  const tools = ['content-integrations-status', 'list-post-types', 'list-posts', 'seo-get-posts', 'redirects-list', 'polylang-list-languages', 'elementor-list-custom-code', 'list-menus', 'list-media', 'get-site-settings', 'update-post'].map((t) => `mcp-adapter-${t}`);
+  const tools = ['content-integrations-status', 'list-post-types', 'list-posts', 'seo-get-posts', 'redirects-list', 'polylang-list-languages', 'elementor-list-custom-code', 'list-menus', 'list-media', 'get-site-settings', 'elementor-list-templates', 'elementor-get-structure', 'update-post'].map((t) => `mcp-adapter-${t}`);
   const answer = (name, args) => {
     const short = name.replace('mcp-adapter-', '');
     if (short === 'content-integrations-status') return { success: true, polylang: { active: true } };
@@ -97,6 +97,14 @@ function startMcp({ requests = [] } = {}) {
       return { success: true, media, total: media.length, total_pages: 1 };
     }
     if (short === 'get-site-settings') return { success: true, settings: { blog_public: 1 } };
+    if (short === 'elementor-list-templates') {
+      return { success: true, templates: [{ id: 50, title: 'Footer', status: 'publish', template_type: 'footer' }, { id: 51, title: 'Kit', status: 'publish', template_type: 'kit' }], total: 2 };
+    }
+    if (short === 'elementor-get-structure') {
+      const form = { id: `f${args.post_id}`, widget_type: 'form', settings: { form_name: 'Contact', form_fields: [{ custom_id: 'email', field_type: 'email', field_label: 'Email' }] } };
+      const shortcode = { id: 's1', widget_type: 'shortcode', settings: { shortcode: '[contact-form-7 id="9"]' } };
+      return { success: true, elements: args.post_id === 3 ? [form, shortcode] : args.post_id === 50 ? [form] : [] };
+    }
     throw new Error(`unexpected tool ${name}`);
   };
   const server = createServer((req, res) => {
@@ -172,7 +180,7 @@ test('the client refuses every tool that is not read-only, and sends the session
   const mcp = await startMcp();
   try {
     const client = await connectWpMcp({ url: mcp.url, headers: { Authorization: TOKEN }, delayMs: 0 });
-    assert.equal(client.tools.length, 11, 'both tools/list pages');
+    assert.equal(client.tools.length, 13, 'both tools/list pages');
     assert.equal(client.has('update-post'), false);
     await assert.rejects(client.call('update-post', { id: 1 }), /not a read-only tool/);
     assert.equal(mcp.requests.filter((r) => r.name === 'mcp-adapter-update-post').length, 0, 'never sent');
@@ -222,6 +230,10 @@ test('wp-mcp.mjs --content writes each type\'s post content apart and keeps post
     assert.equal(Object.keys(pages).length, 5);
     const first = read('posts.json').page[0];
     assert.equal(pages[first.id], `<p>Body of ${first.id}</p>`);
+    const forms = read('forms.json');
+    assert.deepEqual(forms.forms.map((f) => [f.post_id, f.element_id, f.settings.form_name]), [[3, 'f3', 'Contact'], [50, 'f50', 'Contact']], 'page and footer forms, not the kit');
+    assert.equal(forms.forms[1].template_type, 'footer');
+    assert.deepEqual(forms.unsupported.map((u) => [u.post_id, u.widget_type]), [[3, 'shortcode']]);
   } finally {
     await mcp.close();
     rmSync(dir, { recursive: true, force: true });

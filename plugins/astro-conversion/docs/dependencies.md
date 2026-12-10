@@ -51,7 +51,11 @@ at-rules. css-tree has two small dependencies and no native code.
 
 `skills/convert-site/templates/emdash` is the starting point of an editable site, not part of
 the kit: its `package.json` pins `emdash`, `astro`, `@astrojs/node`, `@astrojs/react`, `react`,
-`react-dom` and `sharp` for the site it scaffolds, and the kit never loads them. EmDash is the
+`react-dom`, `sharp`, `@emdash-cms/plugin-forms` and `emdash-smtp` for the site it scaffolds,
+and the kit never loads them. EmDash is the
 CMS (admin, SQLite storage, seed import); the Node adapter serves it from one container; React
-renders EmDash's admin; sharp resizes uploaded images. The kit's scripts that build the import
+renders EmDash's admin; sharp resizes uploaded images. The forms plugin (EmDash's own, MIT) holds
+the imported contact forms and their submissions; `emdash-smtp` (MIT, a community plugin) sends
+their emails through any SMTP or API provider, because EmDash sends no email without a provider
+plugin. The kit's scripts that build the import
 (`emdash-seed.mjs`, `init-emdash.mjs`) use only `parse5` and Node's standard library.
