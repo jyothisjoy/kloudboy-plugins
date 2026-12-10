@@ -1,166 +1,153 @@
-# astro-conversion-kit
+# astro-conversion
 
-Convert a WordPress site to static Astro with your coding agent, and get back the same site: the
-same URLs, the same content, the same titles, descriptions, canonicals and structured data, the
-same media at the same paths, every redirect the old site performs, and a design checked pixel by
-pixel at 390, 768 and 1440 px. No PHP, no plugins, no database, no server to patch.
+Convert a live WordPress site into one of two things:
 
-It is a set of Agent Skills, so it runs in Claude Code, Codex or any agent that reads `SKILL.md`.
-Plain Node scripts do everything that has to be exact, and gates prove each part before the work
-moves on. A run ends with a pull request, a noindexed staging deploy and a launch runbook.
+- **A static Astro site** that is the same site: the same URLs, content, head tags, media and
+  redirects, with a design checked pixel by pixel at 390, 768 and 1440 px. It ends in a pull
+  request, a noindexed staging deploy on Vercel or Cloudflare Pages, and a launch runbook.
+- **An editable EmDash site** for hotels: an Astro CMS on Docker (Dokploy) with the WordPress
+  content imported into a fixed hotel content model (offers, rooms, facilities, surroundings,
+  pages, blog, site text), in every language, with the Elementor forms imported too.
 
-WordPress is the first-class case. Anything served over HTTP works, because the capture reads the
-rendered HTML; see [docs/platforms.md](docs/platforms.md).
+Drupal, Webflow, Squarespace, Wix and static sites also convert to static Astro, because the
+capture reads the rendered HTML ([docs/platforms.md](docs/platforms.md)). The EmDash mode is
+WordPress only.
 
-## Start
+Forked from [ethanplusai/astro-conversion-kit](https://github.com/ethanplusai/astro-conversion-kit)
+(MIT). The WordPress MCP read, the EmDash mode and the forms import are Kloudboy's additions.
 
-Paste this into your coding agent, with your site in place of example.com:
-
-```
-Convert https://example.com to Astro with https://github.com/ethanplusai/astro-conversion-kit
-```
-
-That is the whole job. The agent installs the skills, asks you one message of questions (each
-with a stated default: where the repo goes, which host, how forms are handled), and runs to a pull
-request without stopping again. Answer "defaults" and it picks every default.
-
-To install the skills first, into any agent that reads Agent Skills:
+## Install
 
 ```
-npx skills add ethanplusai/astro-conversion-kit
+/plugin marketplace add <this repo's git URL or local path>
+/plugin install astro-conversion@kloudboy
 ```
 
-In Claude Code, from its plugin marketplace:
+The scripts need their packages in the plugin folder. The first run installs them
+(`npm install` there); then the agent runs `npx playwright install chromium` if the browser is
+missing. To check the machine by hand:
 
 ```
-/plugin marketplace add ethanplusai/astro-conversion-kit
-/plugin install astro-conversion@astro-conversion-kit
-```
-
-Or from a clone, which also lets you run any script by hand:
-
-```
-git clone https://github.com/ethanplusai/astro-conversion-kit
-cd astro-conversion-kit
-npm install
-npx playwright install chromium
 node skills/convert-site/scripts/preflight.mjs
 ```
 
-`preflight.mjs` says which tools the run needs (Node, git, gh, the hosting CLI, the Playwright
-browser) and whether each is installed and logged in. Every script prints `--help`.
+It lists the tools the run needs (Node, git, gh, the hosting CLI, the Playwright browser) and
+whether each is installed and logged in. Every script prints `--help`.
 
-## Results
+## Use
 
-![45 WordPress sites converted to static Astro: average run time 83 minutes, design parity passed on 45 of 45, Google PageSpeed performance 74 to 98 on mobile and 87 to 99 on desktop](docs/examples/results.png)
+Ask Claude Code to convert the site, or call the skill directly:
 
-Averages over 45 WordPress conversions run with the kit, intake to pull request. Every run passed
-the pixel-parity review at all three widths.
+```
+/astro-conversion:convert-site https://example.com
+```
 
-### Demos
+The agent sends **one message of questions**, each with a default (repo, hosting, domain, forms,
+test address, tags, redirects, pages to leave out, WordPress MCP). Answer "go" to take every
+default. It then runs to the pull request without asking again, and sends one status message
+after the plan.
 
-Public WordPress sites converted by a coding agent following the skills as published. Each link
-is the Astro build on Vercel; each image is the live WordPress page beside the Astro build.
-Counts and timings are in [docs/examples](docs/examples/README.md).
+For the editable site, say you want an EmDash site (the team edits its own content). The steps
+are in [skills/convert-site/references/emdash.md](skills/convert-site/references/emdash.md).
 
-**sxsw.com** (WordPress VIP, block theme, 71 pages): https://sxsw-com-astro-v2.vercel.app
+`/astro-conversion:guide` lists every option: the skills, the intake questions and their
+defaults, the capture, MCP and EmDash flags, and the commands in a converted site.
 
-![sxsw.com home page hero, before on WordPress and after on Astro, with the hero video playing on both](docs/examples/sxsw-home.gif)
+To resume a run that stopped, call `convert-site` again in the site folder: it reads
+`.conversion/state.json` and continues from the last phase whose proof holds.
 
-**harvard.edu** (WordPress multisite, 457 pages): https://harvard-edu-astro.vercel.app
+## Skills
 
-![harvard.edu /ai/ page, before on WordPress and after on Astro](docs/examples/harvard-ai-1440.png)
+| Skill | What it does |
+|---|---|
+| `convert-site` | The orchestrator: intake, capture, plan, build, gates, visual review, staging, PR. Also `--apply <id>` to apply one suggestion later |
+| `capture-site` | Paced, read-only crawl of the live site into `capture/`: HTML, head tags, redirects, links, media, CSS, fonts, feeds, screenshots |
+| `parity-gates` | Freezes the capture into `baseline/` and proves the build matches it: routes, redirects, SEO, text, links, media, sitemap, feeds, forms, scripts |
+| `visual-review` | Live and new screenshots per template at three widths, pixel diff (0.5 % pass line), computed-style check, contact sheets |
+| `suggest-improvements` | What is worth fixing on the converted site, with evidence, effort and risk. Changes nothing |
+| `pre-launch` | Gates the launch from the repository: build output, placeholders, redirects, config |
+| `launch-audit` | Read-only audit of a live or staging site: indexability, redirects, links, forms, accessibility, performance |
+| `post-launch` | Checks the DNS cutover and watches the first 30 days. Read-only |
 
-**angrybirds.com** (WordPress on WP Engine, 388 pages, media in Vercel Blob): https://angrybirds-com.vercel.app
+## How a static conversion runs
 
-![angrybirds.com home page, before on WordPress and after on Astro](docs/examples/angrybirds-home-1440.png)
-
-## What happens
-
-1. **Intake.** At most four requests fingerprint the platform; one message asks you where the
-   repo and hosting go, how forms are handled, and what the agent cannot detect.
-2. **Capture.** A paced, read-only crawl (sitemaps, the WordPress REST API, links) saves every
-   page's HTML, head tags, redirects, media list, fonts, feeds and screenshots into `capture/`.
-3. **Plan.** `docs/plan.md`: templates, counts, the media decision, and a row for every oddity.
-4. **Scaffold and baseline.** A new Astro repo on an `astro-rebuild` branch, with the capture
-   frozen into `baseline/` so the gates never need the old site again.
-5. **Build.** Layouts first, then pages from the captured markup, the captured CSS pruned by
+1. **Intake.** Preflight, a fingerprint of the platform (at most four requests), the one message.
+2. **Capture.** On WordPress with an MCP server set up (below), the MCP is read first. Then the
+   crawl: sitemaps, the REST API and links, into `capture/`, plus CSS coverage.
+3. **Plan.** Templates, counts, the media decision (in the repo, Vercel Blob or Cloudflare R2),
+   and a decision row for every oddity.
+4. **Scaffold and baseline.** A new repo with one scaffold commit on `main`; all work on the
+   `astro-rebuild` branch. The capture is frozen into `baseline/`.
+5. **Build.** Layouts first, then each template from the captured markup, CSS pruned by
    coverage, media at the original paths, forms and third-party scripts carried over by list.
-6. **Gates.** Routes, redirects, SEO tags, visible text, links, media, sitemap, feeds, forms and
-   scripts, checked against the baseline on every commit.
-7. **Visual review.** Live and new screenshots per template at three widths, pixel-diffed, plus a
-   computed-style check, until every pair passes; then every page at 390 and 1440.
-8. **Launch checks.** `pre-launch` on the repo, a staging deploy, `launch-audit` against staging,
-   a suggestions report, and the PR. You merge and launch; `post-launch` watches the first 30 days.
+6. **Gates and visual review.** `npm run verify` and the pixel review must pass for every
+   template and page.
+7. **Pre-launch.** `pre-launch`, a noindexed staging deploy, `launch-audit` on staging,
+   `docs/suggestions.md`.
+8. **Pull request.** The PR quotes the gate output, every exception and proposal, and every
+   "Not covered" section. You merge it and launch from `docs/LAUNCH.md`.
 
 [docs/process.md](docs/process.md) says what each phase produces and what proves it done.
 
-## What you get
+The default build copies the live site, faults included. A difference the static build cannot
+avoid is an **exception** you sign off in the PR; an improvement is a **proposal** that ships only
+when you approve it.
 
-- A pull request from `astro-rebuild` to `main` in a repo you own, with the gate output, counts,
-  every exception and proposal, and the launch skills' "Not covered" sections quoted in full.
-- A noindexed staging deploy on Vercel or Cloudflare Pages (or a local preview and a first
-  runbook step to deploy, if you have no hosting account yet).
-- Contact sheets: live, new and diff screenshots side by side for every template and width.
-- `docs/suggestions.md`: broken links, missing alt text, duplicate titles, slow images and other
-  improvements the agent found but did not make, each with evidence, effort and risk.
-- `docs/LAUNCH.md`: the runbook, in order, with the exact commands for your host.
-- `npm run verify` in the new repo, so the gates keep working after the old site is gone.
+## The WordPress MCP
 
-The default build reproduces the live site, faults included. Fixes are proposals you approve.
+When the site runs the WordPress MCP Adapter (`https://<host>/wp-json/mcp/...`) and that server
+is set up in Claude Code (`claude mcp list` shows it), the capture reads it before the crawl,
+read-only, one call at a time:
 
-## WordPress, specifically
+- every published post of every public post type, the media library, menus and site settings;
+- the redirect plugin's rules (Redirection or Rank Math) and the SEO plugin's fields;
+- Polylang translation sets, and Elementor Custom Code with its display conditions.
 
-The capture needs no admin login, plugin or database export; it reads what the site serves.
+The posts become extra crawl seeds, so pages the sitemap forgot are not missed, and after the
+crawl `wp-mcp-check.mjs` lists what the two views disagree on (pages not captured, redirects
+missed, SEO fields that differ, missing hreflang). The credential is read from the MCP config,
+never asked for in chat and never written to the capture. If the server is unreachable, the run
+notes it and captures without it.
 
-- **Every public page and post**, from the sitemaps, the REST API (`wp/v2/pages`, `posts`,
-  `media`, `categories`, `tags`) and the links between pages, so nothing the sitemap forgot is
-  missed. Drafts and private content never appear; the API only returns what is public.
-- **Every image size.** The resized copies WordPress writes (`photo-300x200.jpg`, ...) and lists
-  in `srcset` all stay at their paths, because other sites and old emails may link to any of them.
-- **Media that fits the repo stays in it**; larger libraries go to Vercel Blob or Cloudflare R2
-  at the same URLs, with the decision made per site and written into the plan.
-- **`?p=` shortlinks, category-base collisions, shortcodes left in content, lazy-load
-  attributes**, and the other WordPress habits, handled as listed in
-  [docs/platforms.md](docs/platforms.md).
-- **Classic themes, page builders and block themes.** The build keeps the theme's CSS, pruned to
-  the rules the pages use, and the per-page inline styles block themes emit.
-- **Forms** post to a third-party endpoint you name at intake. Analytics, tag managers, consent
-  banners and chat widgets are carried over by list, so nothing is silently dropped.
-- **Redirects** the old site performs (including `www` and trailing-slash rules) become host
-  rules, and the launch skills check that every old URL still lands somewhere.
+## The EmDash site
 
-What a static site cannot do (site search, comments, carts, logins, user-generated content) is
-found at intake and reported as out of scope with the options: a third-party embed, keeping that
-part on the old platform under a subdomain, or a separate project.
+`init-emdash.mjs` scaffolds the site from the template and builds the import from the MCP read
+(run with `--content`):
+
+- every published post in every language, translations linked, into the hotel collections;
+  room amenities, guests, size, bed, booking links and galleries are pulled out of the text;
+- menus per location and language, exact-match redirects, SEO fields, site title and tagline;
+- every Elementor form (on a page or in a header, footer or popup template) into the EmDash forms
+  plugin: fields, required marks, steps, recipients, autoresponder, success message, redirect,
+  webhook, honeypot. Email goes out through the SMTP plugin once it is set up in the admin;
+- every old URL kept, through `src/emdash-routes.json`.
+
+`emdash-import-report.json` lists what did not carry over and why (regex redirects, unlinked
+translations, shortcode forms, reCAPTCHA, forms in layouts to place by hand). Elementor layouts
+are not imported: the page templates in `src/` lay out the fields and are rebuilt to match the
+site. The site runs from one Docker container with its database and uploads on one volume;
+deploy steps for Dokploy are in the reference.
 
 ## What it refuses
 
-To run on end-of-life Node; to submit forms or log in on the live site; to touch DNS; to commit
-anything but the scaffold to `main` (all work goes on `astro-rebuild` and reaches `main` through
-a pull request you merge); to soften a gate. One site per run.
-
-## Security
-
-The converted site is static HTML, CSS, images and the scripts you keep. There is no PHP and no
-Node running on your server, so a runtime vulnerability has nothing to attack there. The build
-tooling runs Node on your machine and in CI and has to stay patched; third-party scripts you keep
-are their vendor's responsibility; TLS and security headers are handled at your host's edge, with
-a baseline set shipped in `vercel.json` or `_headers`. More in [docs/security.md](docs/security.md).
+To run on end-of-life Node; to submit a form or log in on the live site; to write through the
+WordPress MCP; to touch DNS, the old host or a hosting dashboard setting; to commit anything but
+the scaffold to `main`; to soften a gate or edit `baseline/` to pass. One site per run.
 
 ## Requirements
 
-- Node 22.23.4 or newer on the 22 line, or 24.22.1 or newer. Node 20 is end of life and refused.
-- git, and a GitHub account with `gh` logged in if you want the repo and PR created for you.
-- A Vercel or Cloudflare account for staging and production. Optional for the conversion itself.
-- Playwright's Chromium (`npx playwright install chromium`), for screenshots and visual review.
-- macOS or Linux. Windows is not supported in this version.
-- A coding agent that can run shell commands. If your agent has its own browser or can run
-  subagents, the skills use them; without them every step still runs.
+- Node 22.23.4 or newer on the 22 line, or 24.22.1 or newer.
+- git; `gh` logged in if you want the repo and PR created for you.
+- Playwright's Chromium (`npx playwright install chromium`).
+- For staging: a Vercel or Cloudflare account and its CLI logged in. For EmDash: a Docker host
+  (Dokploy).
+- macOS or Linux. Windows is not supported in this version; WSL may work but is not tested.
 
-Further reading: [hosting](docs/hosting.md), [platforms](docs/platforms.md),
-[dependencies](docs/dependencies.md), [FAQ](docs/faq.md). [AGENTS.md](AGENTS.md) tells an agent
-which skill to use when.
+## More
+
+[process](docs/process.md), [platforms](docs/platforms.md), [hosting](docs/hosting.md),
+[security](docs/security.md), [dependencies](docs/dependencies.md), [FAQ](docs/faq.md).
+[AGENTS.md](AGENTS.md) tells an agent which skill to use when.
 
 ## Licence
 
