@@ -17,8 +17,8 @@
     {
       "name": "astro-conversion",
       "source": "./plugins/astro-conversion",
-      "description": "Convert a WordPress site into an Astro site with URL, content, SEO and visual parity gates, or an editable EmDash site for hotels on Dokploy, then launch it safely.",
-      "version": "0.3.0",
+      "description": "Move a MetaHotels WordPress/Elementor site to Astro + EmDash on Dokploy with PostgreSQL, one command per phase, each ending at an owner gate, with a status sidebar always visible.",
+      "version": "0.4.0",
       "category": "development"
     }
   ]
