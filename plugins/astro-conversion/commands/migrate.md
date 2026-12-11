@@ -19,11 +19,11 @@ Run `STATE require migrate`. On exit 2, show its message and stop. Then run `STA
 ## 1. Read fields and terms (you, WordPress MCP, read-only)
 
 For every kept content URL of an enabled type in `docs/url-inventory.csv`, read the item with the site's WordPress MCP:
-- `list-posts` with the post type, then `get-post` for each item;
+- `list-posts` with the post type and, on a multilingual site, the `language`, then `get-post` for each item;
 - one call at a time;
 - **only** these read tools and the preflight allowlist. Never call a tool whose name contains create, update, delete, set, replace, upload, insert, sync, link, purge, regenerate, restore or reply.
 
-Write `migration/raw/wp/<slug>.json` with `{ "title", "date", "excerpt", "terms": {<taxonomy>: [slugs]}, "meta": {<metahotels-core meta keys>} }`. Never write author emails, user data or unrelated meta. Append each tool name called to `docs/preflight/mcp-calls.log`.
+Write `migration/raw/wp/<lang>/<slug>.json` (`<lang>` is the item's language code, the default language too) with `{ "title", "date", "excerpt", "terms": {<taxonomy>: [slugs]}, "meta": {<metahotels-core meta keys>} }`. Never write author emails, user data or unrelated meta. Append each tool name called to `docs/preflight/mcp-calls.log`.
 
 **Comments**: only if `scope.comments` is yes. Read approved comments with `list-comments` and write `migration/raw/comments.json` (gitignored). Each comment keeps only post slug, parent, author display name, date and text. Never record email, IP, website or user agent. Skip pingbacks and trackbacks. Anonymise names that contain an email address.
 

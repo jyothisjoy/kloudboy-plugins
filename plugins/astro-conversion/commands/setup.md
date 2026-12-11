@@ -38,10 +38,10 @@ Brief `builder` with the absolute project path, the distro location and the tag.
    - Write `.env` from `.env.example`, with `DATABASE_URL` pointing at it and generated local values for any other secrets. `.env` is gitignored; **never print its values**.
 4. Install and build.
    - Run `npm ci` (or `npm install` when there is no lockfile), `npm run db:migrate` and `npm run distro:check`.
-   - `distro:check` must list exactly the scope-yes types and features.
+   - `distro:check` must list exactly the scope-yes types, features and languages.
    - Run `npm run build`: 0 errors, 0 warnings.
 5. Load and check one sample entry per enabled type.
-   - Run `node "S/migrate-extract.mjs" --limit 1`, then `node "S/migrate-media.mjs"`.
+   - Run `node "S/migrate-extract.mjs" --limit 1` (one URL of each type in each language), then `node "S/migrate-media.mjs"`.
    - Run `pg_dump` to `migration/backups/setup-<date>.sql`, then `npm run distro:import -- migration/out --backup-taken`.
    - Start the dev server and run `node "S/migrate-verify.mjs" --base http://localhost:4321`. **exists**, **title** and **description** must be 0; record the other gates as they are, since `migrate` owns them.
 6. Run `docker build .`; it must succeed with no secrets.

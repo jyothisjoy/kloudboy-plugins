@@ -43,6 +43,8 @@ Pick the pages of this group, using the **same page names** as in `design-refere
 - **content**: one entry and one archive per content type;
 - **pages**: every remaining page, plus the 404 page.
 
+On a multilingual site (D17) every group also takes the same pages in one right-to-left language, if one is kept, and one other language, with the suffix `-<lang>` (e.g. `home-ar`): check the direction, the language switcher and that text does not overflow.
+
 Start the local server. `bulk-worker` runs:
 
 `node "S/build-check.mjs" --group $ARGUMENTS --base http://localhost:4321 --pages "<name>=<path>,…"`

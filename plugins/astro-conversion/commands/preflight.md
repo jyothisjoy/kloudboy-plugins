@@ -39,7 +39,7 @@ Write `docs/preflight/wordpress.md` with these facts:
 - WordPress, Elementor, SEO-plugin and redirect-plugin versions.
 - Each public post type with its published count. Mark the metahotels-core types.
 - Taxonomies with their term counts, and the menus with their locations.
-- Languages, if Polylang is active.
+- Languages, if Polylang is active: each code, which is the default, which are right-to-left, and the published count per language.
 - How many redirect rules exist.
 - Elementor templates by type, popups included.
 - Custom Code snippets by name, location and display condition. **Do not copy their code**: they may hold keys. Say which ones look like Mirai, 123compare, analytics or reCAPTCHA.
@@ -50,7 +50,8 @@ Leave out personal data, credentials and site secrets.
 ## 3. Check what you were given
 
 - Open `docs/preflight/domain-facts.json`. Note the A record (the rollback IP), the MX provider, the SPF record and TLS validity for both apex and `www`. Note whether Search Console is verified by a DNS TXT record (it survives the move) or by a meta tag (it must be carried over).
-- Flag anything risky: an invalid `www` certificate, mail on the apex, a missing MX, or a home page that is not 200.
+- Note where `www` points: a CNAME to a CDN (QUIC.cloud, Cloudflare, …) must be re-pointed at launch together with the apex.
+- Flag anything risky: an invalid `www` certificate, mail on the apex, a missing MX (ask whether the domain receives mail), `www` behind a CDN, more than one language (D17: `scope` asks which to keep), or a home page that is not 200.
 
 ## 4. Fill in the inputs and the background
 

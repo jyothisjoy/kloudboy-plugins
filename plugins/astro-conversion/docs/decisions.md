@@ -4,7 +4,16 @@ Decisions taken while turning [`runbook.md`](runbook.md) into the plugin. Newest
 
 ---
 
-## D16 — The plugin talks to the distro through a written contract (11 Dec 2026) — proposed
+## D17 — Multilingual sites move with every language (11 Dec 2026)
+
+Found on the first pilot (a hotel site in seven languages through Polylang, one of them Arabic, right-to-left). Every language the site serves moves, at the same URLs: the default language as it is today (usually without a prefix) and each other language under its `/<lang>/` prefix. Translations stay linked to each other, and each page keeps its `<html lang>`, its direction (`rtl` for Arabic) and its hreflang alternates.
+
+- `scope` asks which languages to keep (`lang:<code>=yes|no|default`); the default language is always kept. A dropped language's URLs 301 to the same page in the default language (decided in `url-decisions`).
+- The inventory records each URL's language; `verify:seo` compares `lang`, `dir` and hreflang (dropped languages excepted).
+- Import payloads carry `lang` and `translationKey` (the old path of the default-language version) and live at `migration/out/<collection>/<lang>/<slug>.json`; `metahotels.config.json` lists the languages ([`distro-contract.md`](distro-contract.md) §2, §4, §5).
+- The distro renders per-language routes, menus, a language switcher, hreflang, a per-language sitemap and RTL layout. Build checks include one page per language direction.
+
+## D16 — The plugin talks to the distro through a written contract (11 Dec 2026)
 
 The commands from `setup` on depend on the distro. So that the plugin can be built before the distro exists, [`distro-contract.md`](distro-contract.md) fixes what the distro provides:
 - delivery by git tag;
@@ -13,7 +22,7 @@ The commands from `setup` on depend on the distro. So that the plugin can be bui
 - the import payload format;
 - `/healthz`.
 
-The plugin's migration scripts write payloads in that format; the distro loads them. **Status:** proposed; the distro's spike confirms or changes it, and this file is updated first.
+The plugin's migration scripts write payloads in that format; the distro loads them. **Status:** approved by the owner on 11 Dec 2026, together with D17. The distro's spike may still change details; the contract is updated first.
 
 ## D15 — The owner approves a gate by replying in chat (11 Dec 2026)
 

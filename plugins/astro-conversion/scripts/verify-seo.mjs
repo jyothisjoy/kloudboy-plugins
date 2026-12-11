@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // verify:seo (runbook §10.7): fetches every kept page from a running site and compares its head with
 // the live values saved in docs/seo-metadata.json — title, description, canonical path, robots noindex,
-// og:title/description/type, article times and JSON-LD types. A difference passes only when a rule in
+// og:title/description/type, article times, JSON-LD types, page language and direction, and the
+// hreflang alternates (as paths, so staging hosts compare equal). A difference passes only when a rule in
 // docs/seo-explained.json explains it: [{ "field": "robots", "path": "^/thank-you/", "reason": "…" }].
 //   node verify-seo.mjs --base https://staging.hotel.example [--staging] [--delay 200]
 // --staging expects noindex on every page (EmDash staging mode) instead of the live robots value.
@@ -27,6 +28,10 @@ const inventory = parse(fs.readFileSync(path.join('docs', 'url-inventory.csv'), 
 
 const pathOf = (u) => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u ?? ''; } };
 const noindex = (r) => /noindex/i.test(r ?? '');
+// Languages the owner dropped in scope (scope.languages[code] === false) are not expected among the alternates.
+const stateFile = path.join('.astro-conversion', 'state.json');
+const dropped = new Set(Object.entries(fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')).scope?.languages ?? {} : {}).filter(([, keep]) => !keep).map(([l]) => l));
+const alts = (a) => Object.entries(a ?? {}).filter(([l]) => !dropped.has(l.split('-')[0])).map(([l, u]) => `${l}=${pathOf(u)}`).sort().join(' ');
 const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
 const explained = new Map();
 const unexplained = [];
@@ -52,6 +57,9 @@ for (const row of inventory) {
     published: [was.published ?? '', now.published ?? ''],
     modified: [was.modified ?? '', now.modified ?? ''],
     jsonLd: [[...(was.jsonLdTypes ?? [])].sort().join(','), [...(now.jsonLdTypes ?? [])].sort().join(',')],
+    lang: [(was.lang ?? '').split('-')[0], (now.lang ?? '').split('-')[0]],
+    dir: [was.dir || 'ltr', now.dir || 'ltr'],
+    hreflang: [alts(was.alternates), alts(now.alternates)],
   };
   for (const [field, [a, b]] of Object.entries(pairs)) {
     if (a === b) continue;

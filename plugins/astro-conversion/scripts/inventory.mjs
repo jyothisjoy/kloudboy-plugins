@@ -125,6 +125,7 @@ while (queue.length) {
     gsc_impressions: gsc.get(url)?.impressions ?? '',
     new_url: '',
     action: '',
+    lang: '',
   };
   if (res.location) enqueue(res.location, 'redirect');
   if (res.status === 200 && /html/.test(res.type)) {
@@ -138,7 +139,7 @@ while (queue.length) {
       seen.add(print);
     }
     const s = seo(res.text, url);
-    Object.assign(row, { title: s.title, meta_description: s.description, h1: s.h1, canonical: s.canonical, robots: [s.robots, res.robotsHeader].filter(Boolean).join('; ') });
+    Object.assign(row, { title: s.title, meta_description: s.description, h1: s.h1, canonical: s.canonical, robots: [s.robots, res.robotsHeader].filter(Boolean).join('; '), lang: s.lang.split('-')[0] });
     metadata[new URL(url).pathname + new URL(url).search] = s;
     found.forEach((l) => enqueue(l, 'crawl'));
     images(res.text, url).forEach((i) => enqueue(i, 'crawl'));
@@ -155,10 +156,12 @@ fs.writeFileSync(path.join('docs', 'url-inventory-images.csv'), stringify([...im
 fs.writeFileSync(path.join('docs', 'seo-metadata.json'), JSON.stringify(Object.fromEntries(Object.entries(metadata).sort()), null, 2) + '\n');
 const byStatus = {};
 const byType = {};
+const byLang = {};
 for (const r of sorted) {
   byStatus[r.http_status] = (byStatus[r.http_status] ?? 0) + 1;
   byType[r.type] = (byType[r.type] ?? 0) + 1;
+  if (r.lang) byLang[r.lang] = (byLang[r.lang] ?? 0) + 1;
 }
-const summary = { origin, at: new Date().toISOString(), urls: sorted.length, images: imageRows.size, sitemaps: sm.sitemaps, sitemapPages: sm.pages.size, byStatus, byType, skipped };
+const summary = { origin, at: new Date().toISOString(), urls: sorted.length, images: imageRows.size, sitemaps: sm.sitemaps, sitemapPages: sm.pages.size, byStatus, byType, byLang, skipped };
 fs.writeFileSync(path.join('docs', 'inventory', 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
 process.stdout.write(JSON.stringify(summary, null, 2) + '\n');

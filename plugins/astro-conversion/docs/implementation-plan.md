@@ -68,6 +68,15 @@ The distro (`MetaXemdash`, D14) is built to [`distro-contract.md`](distro-contra
 | 6.2 | `scripts/repo-scan.mjs`: AI attribution in commits, secrets, personal data (file and line only) | Seeded repo: all three found |
 | 6.3 | `agents/reviewer.md` (read-only), commands `harden`, `deploy` (G7), `review` (ready), `launch` (G8), `after-launch` | validate; full state flow from preflight to after-launch passes |
 
+## Slice 7 — Multilingual sites (D17, from the first pilot)
+
+| # | Task | Check |
+|---|---|---|
+| 7.1 | `lib/html.mjs` reads `<html lang dir>` and hreflang; inventory `lang` column; `verify-seo` compares lang, dir and hreflang (dropped languages excepted) | Live 7-language site against itself: 0 unexplained; a tampered language and hreflang are both caught |
+| 7.2 | `state.mjs scope lang:<code>=yes|no|default`; `distro-config` writes `languages` and prefix-free URL patterns | Default cannot be dropped; bad codes refused; Arabic marked rtl |
+| 7.3 | `migrate-extract` (`lang`, `translationKey`, `out/<collection>/<lang>/<slug>.json`, `--limit` per language), `migrate-verify` (lang gate, CJK words) | One room in en, ar and zh extracted from the live site, linked to the English path |
+| 7.4 | Commands `scope`, `url-decisions`, `migrate`, `build`, `setup`, `preflight`; distro contract §2, §4, §5 | validate; **pilot needed** (distro) |
+
 ## Release
 
 1.0.0 when every PRD §12 acceptance criterion passes on one pilot hotel.

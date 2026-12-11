@@ -88,7 +88,7 @@ Namespace: `/astro-conversion:<command>`. Every command:
 |---|---|---|---|---|---|
 | 0 | `status` | Prints the state of every step and the next command (same data as the sidebar). Runs any time. | — | — | — |
 | 1 | `preflight` | Connects to the WordPress MCP (read-only) and records what the site runs; checks DNS, mail (MX/SPF), TLS for apex and `www`, Search Console verification method; requests the remaining owner inputs (GSC export, Dokploy server, S3 destination, CMS users); bootstraps the project repo (CLAUDE.md, PRD, plan, agents, `.claude/settings.json`, state file). | builder | Inputs tracked; DNS/mail/TLS facts recorded; repo bootstrapped | Owner confirms inputs |
-| 2 | `scope` | Asks "do you need this?" for every optional feature (comments, search, popups/Brevo, forms, RSS, analytics + consent, Mirai, 123compare) and every metahotels-core content type, each with a one-line cost/benefit. "No" items are skipped in every later command. | architect | Every item answered | **Owner answers** |
+| 2 | `scope` | Asks "do you need this?" for every optional feature (comments, search, popups/Brevo, forms, RSS, analytics + consent, Mirai, 123compare), every metahotels-core content type and every language the site serves (D17), each with a one-line cost/benefit. "No" items are skipped in every later command. | architect | Every item answered | **Owner answers** |
 | 3 | `inventory` | Builds `docs/url-inventory.csv` from sitemaps, crawl, WordPress MCP and probes; captures exact SEO metadata from live pages (`docs/seo-metadata.json`); probes WordPress's own redirects (`docs/extra-redirects.csv`). | builder + bulk-worker | Completeness script: 0 missing sitemap URLs, no duplicates, no PII | — |
 | 4 | `url-decisions` | Decides keep / 301 for every URL as a one-page rule table (`docs/url-decisions.md`). | architect | Every row has an action; no chains, loops or 301s to non-200 | **G1** |
 | 5 | `design-reference` | Screenshots (1440/834/390), computed styles, Elementor kit values, assets, **motion inventory** measured in a real browser; builds a side-by-side review page. | builder → architect | Reference doc + screenshots + side-by-side page exist | **G2** "matches" |
@@ -117,7 +117,8 @@ Each project keeps its progress in **`.astro-conversion/state.json`** (committed
   "site": { "origin": "https://example-hotel.com", "repo": "owner/repo" },
   "distroVersion": "x.y.z",
   "scope": { "comments": false, "search": true, "popups": true, "mirai": true, "123compare": true,
-             "contentTypes": { "hotels": false, "rooms": true, "offers": true } },
+             "contentTypes": { "hotels": false, "rooms": true, "offers": true },
+             "languages": { "en": true, "ar": true, "de": false }, "defaultLanguage": "en" },
   "steps": [
     {
       "id": "inventory",
@@ -173,6 +174,7 @@ Full spec: [`metahotels-core-mapping.md`](metahotels-core-mapping.md).
 - **Content model:** the 9 metahotels-core post types and 11 taxonomies, same URL slugs, fields from the plugin's meta keys; posts and pages; per-site enable/disable.
 - **Required plugin:** EmDash Forms.
 - **Hotel integrations (D10):** popups + Brevo sign-up (email + WhatsApp + country code, reCAPTCHA, ipapi, Brevo lists), Mirai booking engine, 123compare — each a setting + component, CSP-listed, loaded only where used. Mirai/123compare embed details come from the MCP's Custom Code read **[VERIFY]**.
+- **Languages (D17):** every kept language at its old URLs, translations linked, `<html lang dir>`, hreflang, per-language menus and sitemap, a language switcher, RTL layout.
 - **Platform:** Astro (Node standalone) + EmDash + **PostgreSQL** (D5) + custom Postgres full-text search; Docker on Dokploy; versioned schema migrations for all hotel databases.
 
 ## 11. Rules the plugin enforces in every project

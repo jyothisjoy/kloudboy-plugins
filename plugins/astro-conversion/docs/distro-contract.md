@@ -1,6 +1,6 @@
 # MetaHotels distro contract
 
-What the `setup`, `migrate`, `build`, `integrate`, `harden` and `deploy` commands expect from the MetaHotels EmDash distro (`MetaXemdash`, D14). The plugin relies on nothing else. **Status: proposed (D16)** — the distro is built to this contract and proves it in its own spike (runbook §6.0); anything the spike disproves is changed here first.
+What the `setup`, `migrate`, `build`, `integrate`, `harden` and `deploy` commands expect from the MetaHotels EmDash distro (`MetaXemdash`, D14). The plugin relies on nothing else. **Status: approved (D16, D17; 11 Dec 2026)** — the distro is built to this contract and proves it in its own spike (runbook §6.0); anything the spike disproves is changed here first.
 
 ## 1. Delivery
 
@@ -15,6 +15,8 @@ One file in the project root, read by the distro at build and run time:
 ```json
 {
   "site": { "origin": "https://hotel.example", "name": "Hotel Example", "locale": "en", "timezone": "Asia/Dubai" },
+  "languages": { "default": "en", "prefixDefault": false,
+                 "list": [{ "code": "en", "dir": "ltr" }, { "code": "ar", "dir": "rtl" }] },
   "contentTypes": { "hotel": false, "hotel_room": true, "offer": true, "facility": true, "hotel_surrounding": false,
                     "destination": false, "restaurant": true, "meeting": false, "career": false },
   "features": { "forms": true, "popups": true, "mirai": true, "123compare": false, "search": true,
@@ -24,7 +26,7 @@ One file in the project root, read by the distro at build and run time:
 }
 ```
 
-`setup` writes it from the state file's `scope` and the URL inventory. A disabled type or feature is absent from the public site, the admin and the sitemap.
+`setup` writes it from the state file's `scope` and the URL inventory. A disabled type or feature is absent from the public site, the admin and the sitemap. `languages.list` is every kept language (D17), default first; `prefixDefault` says whether the default language's URLs carry its prefix too. `urlPatterns` are written without the language prefix: `/room/{slug}` serves `/room/x/` and `/ar/room/x/`.
 
 ## 3. Scripts (`package.json`)
 
@@ -39,12 +41,14 @@ One file in the project root, read by the distro at build and run time:
 
 ## 4. Import payloads
 
-One JSON file per item at `migration/out/<collection>/<slug>.json`:
+One JSON file per item and language at `migration/out/<collection>/<lang>/<slug>.json`:
 
 ```json
 {
   "collection": "hotel_room",
   "slug": "deluxe-king",
+  "lang": "en",
+  "translationKey": "/room/deluxe-king/",
   "status": "published",
   "publishedAt": "2025-03-01T10:00:00+04:00",
   "data": { "title": "Deluxe King", "content": "<p>Cleaned HTML…</p>", "excerpt": "",
@@ -56,6 +60,7 @@ One JSON file per item at `migration/out/<collection>/<slug>.json`:
 }
 ```
 
+- `lang` is the item's language; `translationKey` is the old path of its default-language version, the same for every translation of one item, so the importer links them (an item with no default-language version uses its own path). Slugs may repeat across languages.
 - `content` is cleaned HTML (D3), stored in a trusted HTML block and rendered through a sanitiser.
 - Field names are the metahotels-core meta keys without the leading underscore and without `_meta_key` (mapping doc §3).
 - Media paths are relative to `migration/` and uploaded by the importer. `content` still holds the old absolute media URLs: the importer rewrites each one through `docs/image-map.csv` (`old_url,new_asset`) and reports any URL it cannot map.
@@ -65,6 +70,7 @@ One JSON file per item at `migration/out/<collection>/<slug>.json`:
 
 - `GET /healthz` answers 200 with `{ "ok": true, "db": true }` when the app and database are up (Dokploy health check).
 - The `<title>` is the stored SEO title exactly (no site-name suffix).
+- Each language at its old URLs: `<html lang="<code>" dir="ltr|rtl">`, `<link rel="alternate" hreflang>` for every kept translation, a menu per language, a language switcher, a sitemap that lists every language, and right-to-left layout for `rtl` languages.
 - `/rss.xml` when `rss` is on; `/sitemap.xml` index; `/robots.txt`; staging mode (`noindex`) until "Go live".
 - Security headers and a CSP built from the enabled features (each integration lists its domains).
 - `Dockerfile` (Debian slim) builds the app; `docker build` needs no secrets.

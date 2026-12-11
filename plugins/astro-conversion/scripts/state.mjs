@@ -11,7 +11,8 @@
 //   node state.mjs fail <step> --reason "..."
 //   node state.mjs skip <step> --reason "..."
 //   node state.mjs distro <version>             records the pinned distro tag (setup)
-//   node state.mjs scope <key>=yes|no ...      features: forms, popups, ...; content types: type:<name>=yes|no
+//   node state.mjs scope <key>=yes|no ...      features: forms, popups, ...; content types: type:<name>=yes|no;
+//                                              languages: lang:<code>=yes|no|default (one default, always kept)
 //   node state.mjs status
 //
 // Exit codes: 0 ok, 1 usage or invalid state, 2 refused (out of order or wrong status).
@@ -59,6 +60,10 @@ function validate(state) {
   if (!isStr(state?.pluginVersion)) errors.push('pluginVersion must be a string');
   if (!state?.site || !isStr(state.site.origin) || !/^https?:\/\/[^/?#]+$/.test(state.site.origin)) errors.push('site.origin must be an origin like https://hotel.example');
   if (state?.scope == null || typeof state.scope !== 'object') errors.push('scope must be an object');
+  else if (state.scope.languages != null) {
+    if (Object.values(state.scope.languages).some((v) => typeof v !== 'boolean')) errors.push('scope.languages values must be true or false');
+    if (state.scope.languages[state.scope.defaultLanguage] !== true) errors.push('scope.defaultLanguage must be one of the kept scope.languages');
+  }
   if (!Array.isArray(state?.steps)) errors.push('steps must be an array');
   else {
     const seen = new Set();
@@ -204,9 +209,16 @@ switch (verb) {
     const state = load();
     if (!args.length) exit(1, 'Give at least one key=yes|no.');
     for (const pair of args) {
-      const m = /^(type:)?([\w-]+)=(yes|no)$/.exec(pair);
-      if (!m) exit(1, `"${pair}" is not key=yes|no`);
-      const yes = m[3] === 'yes';
+      const m = /^(type:|lang:)?([\w-]+)=(yes|no|default)$/.exec(pair);
+      if (!m || (m[3] === 'default' && m[1] !== 'lang:')) exit(1, `"${pair}" is not key=yes|no (or lang:<code>=default)`);
+      const yes = m[3] !== 'no';
+      if (m[1] === 'lang:') {
+        if (!/^[a-z]{2,3}$/.test(m[2])) exit(1, `"${m[2]}" is not a language code like en or ar`);
+        if (!yes && state.scope.defaultLanguage === m[2]) exit(1, `${m[2]} is the default language and is always kept`);
+        state.scope.languages = { ...state.scope.languages, [m[2]]: yes };
+        if (m[3] === 'default') state.scope.defaultLanguage = m[2];
+        continue;
+      }
       if (m[1]) {
         state.scope.contentTypes = { ...state.scope.contentTypes, [m[2]]: yes };
         continue;

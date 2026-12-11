@@ -5,10 +5,12 @@
 //   node migrate-extract.mjs [--types post,page,hotel_room] [--limit N] [--delay 500]
 //
 // Reads docs/url-inventory.csv (action keep), docs/seo-metadata.json and, when present,
-// migration/raw/wp/<slug>.json (fields read through the WordPress MCP by the main session).
-// Writes migration/out/<collection>/<slug>.json, migration/raw/live/<slug>.html (gitignored cache),
+// migration/raw/wp/<lang>/<slug>.json (fields read through the WordPress MCP by the main session).
+// Each payload carries its language and a translationKey (the old path of its default-language version,
+// from the page's hreflang links) so the distro can link translations.
+// Writes migration/out/<collection>/<lang>/<slug>.json, migration/raw/live/<type>--<lang>--<slug>.html (gitignored cache),
 // migration/raw/assets.json and migration/extract-report.json. Re-runnable: overwrites payloads.
-// --limit N takes the first N URLs of each type (setup uses --limit 1). Needs Node 22+ and Chrome/Edge.
+// --limit N takes the first N URLs of each type in each language (setup uses --limit 1). Needs Node 22+ and Chrome/Edge.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +21,8 @@ const COLLECTIONS = ['post', 'page', 'hotel', 'hotel_room', 'offer', 'facility',
 const flags = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 const state = JSON.parse(fs.readFileSync(path.join('.astro-conversion', 'state.json'), 'utf8'));
 const origin = state.site.origin;
+const defaultLang = state.scope.defaultLanguage ?? 'en';
+const langCodes = Object.keys(state.scope.languages ?? { [defaultLang]: true });
 const enabled = COLLECTIONS.filter((c) => c === 'post' || c === 'page' || state.scope.contentTypes?.[c]);
 const wanted = flags.types ? flags.types.split(',').filter((t) => enabled.includes(t)) : enabled;
 const limit = flags.limit ? Number(flags.limit) : Infinity;
@@ -26,7 +30,14 @@ const delay = Number(flags.delay ?? 500);
 
 const seo = JSON.parse(fs.readFileSync(path.join('docs', 'seo-metadata.json'), 'utf8'));
 const rows = parse(fs.readFileSync(path.join('docs', 'url-inventory.csv'), 'utf8')).filter((r) => r.action === 'keep');
-const queue = wanted.flatMap((t) => rows.filter((r) => r.type === t).slice(0, limit));
+const queue = wanted.flatMap((t) => {
+  const taken = new Map(); // lang -> count
+  return rows.filter((r) => r.type === t).filter((r) => {
+    const n = taken.get(r.lang) ?? 0;
+    taken.set(r.lang, n + 1);
+    return n < limit;
+  });
+});
 const skippedTypes = [...new Set(rows.map((r) => r.type))].filter((t) => !COLLECTIONS.includes(t));
 
 for (const d of ['out', 'raw/live', 'raw/wp']) fs.mkdirSync(path.join('migration', d), { recursive: true });
@@ -97,13 +108,18 @@ try {
   for (const row of queue) {
     const u = new URL(row.old_url);
     const key = u.pathname + u.search;
-    const slug = u.pathname.split('/').filter(Boolean).pop() ?? 'home';
+    const meta = seo[key] ?? {};
+    const lang = row.lang || (meta.lang ?? '').split('-')[0] || defaultLang;
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (langCodes.includes(parts[0])) parts.shift();
+    const slug = parts.pop() ?? 'home';
+    const defaultUrl = meta.alternates?.[defaultLang] ?? Object.entries(meta.alternates ?? {}).find(([l]) => l.split('-')[0] === defaultLang)?.[1];
+    const translationKey = defaultUrl ? new URL(defaultUrl).pathname : u.pathname;
     try {
       await page.goto(row.old_url, 1000);
       const r = await page.evaluate(CLEAN);
-      fs.writeFileSync(path.join('migration', 'raw', 'live', `${row.type}--${slug}.html`), r.live);
-      const meta = seo[key] ?? {};
-      const wpFile = path.join('migration', 'raw', 'wp', `${slug}.json`);
+      fs.writeFileSync(path.join('migration', 'raw', 'live', `${row.type}--${lang}--${slug}.html`), r.live);
+      const wpFile = path.join('migration', 'raw', 'wp', lang, `${slug}.json`);
       const wp = fs.existsSync(wpFile) ? JSON.parse(fs.readFileSync(wpFile, 'utf8')) : {};
       const fields = Object.fromEntries(Object.entries(wp.meta ?? {}).map(([k, v]) => [k.replace(/^_/, '').replace(/_meta_key$/, ''), v]));
       for (const img of r.images) {
@@ -116,6 +132,8 @@ try {
       const payload = {
         collection: row.type,
         slug,
+        lang,
+        translationKey,
         status: 'published',
         publishedAt: meta.published ?? wp.date ?? null,
         data: { title: wp.title ?? r.h1 ?? meta.h1 ?? '', content: r.html, excerpt: wp.excerpt ?? '', ...fields },
@@ -125,11 +143,11 @@ try {
         oldUrl: row.old_url,
         words: r.text.split(' ').length,
       };
-      fs.mkdirSync(path.join('migration', 'out', row.type), { recursive: true });
-      fs.writeFileSync(path.join('migration', 'out', row.type, `${slug}.json`), JSON.stringify(payload, null, 2) + '\n');
+      fs.mkdirSync(path.join('migration', 'out', row.type, lang), { recursive: true });
+      fs.writeFileSync(path.join('migration', 'out', row.type, lang, `${slug}.json`), JSON.stringify(payload, null, 2) + '\n');
       report.count++;
       if (r.notes.length || r.leftovers.length) report.unfaithful.push({ url: row.old_url, notes: [...new Set(r.notes)], leftovers: r.leftovers });
-      process.stderr.write(`${row.type}/${slug}\n`);
+      process.stderr.write(`${row.type}/${lang}/${slug}\n`);
     } catch (e) {
       report.failed.push({ url: row.old_url, error: e.message });
     }

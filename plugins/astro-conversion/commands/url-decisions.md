@@ -27,6 +27,7 @@ It writes two files.
 - 301 old sitemaps to the new sitemap index;
 - mirror every WordPress variant in `extra-redirects.csv`;
 - give content types scoped "no" a 301 to the nearest kept page;
+- keep every URL of every kept language (D17); give each language scoped "no" a 301 to the same page in the default language, e.g. `{ "match": { "path": "^/de/(.*)$" }, "action": "301", "target": "/$1" }` when the slugs are the same across languages (check a few rows; list the rows whose default-language page does not exist);
 - `?p=` IDs serve the home page (document it).
 
 Avoid 410: the acceptance criterion is "200 or one 301 to a 200". List every path the new site adds under `newUrls`.

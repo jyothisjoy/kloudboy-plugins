@@ -38,6 +38,15 @@ export function seo(html, baseUrl) {
     } catch { types.push('(invalid JSON-LD)'); }
   }
   const canonical = canonicalTag ? attr(canonicalTag, 'href') : '';
+  // hreflang alternates (Polylang, Rank Math): { "en": "https://…/", "ar": "https://…/ar/", "x-default": … }
+  const alternates = {};
+  for (const [t] of html.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/rel\s*=\s*["']?alternate/i.test(t)) continue;
+    const lang = attr(t, 'hreflang');
+    const href = attr(t, 'href');
+    if (lang && href && !(lang.toLowerCase() in alternates)) alternates[lang.toLowerCase()] = new URL(decode(href), baseUrl).href;
+  }
+  const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] ?? '';
   return {
     title: text(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]),
     description: m['description'] ?? '',
@@ -49,6 +58,9 @@ export function seo(html, baseUrl) {
     published: m['article:published_time'] ?? '',
     modified: m['article:modified_time'] ?? '',
     jsonLdTypes: [...new Set(types)].sort(),
+    lang: (attr(htmlTag, 'lang') ?? '').toLowerCase(),
+    dir: (attr(htmlTag, 'dir') ?? '').toLowerCase(),
+    alternates: Object.fromEntries(Object.entries(alternates).sort()),
   };
 }
 

@@ -9,7 +9,7 @@ As of {{DATE}}. Moves {{ORIGIN}} to Astro + EmDash on Dokploy with PostgreSQL.
 ## Acceptance criteria (the launch review checks these)
 
 1. **URL contract:** every inventory row is 200 or one 301 to a 200 (`verify:urls` 0 failures); WordPress's extra URL variants redirect as the live site did; every old image URL returns 200.
-2. **SEO parity:** title, meta description, canonical, robots, Open Graph, Twitter card, article times and JSON-LD types equal the baseline except documented rules (`verify:seo` 0 unexplained). Sitemap = the indexable set; robots.txt correct; no accidental `noindex`; staging mode off in production.
+2. **SEO parity:** title, meta description, canonical, robots, Open Graph, Twitter card, article times, JSON-LD types, page language and direction, and hreflang alternates equal the baseline except documented rules (`verify:seo` 0 unexplained). Sitemap = the indexable set; robots.txt correct; no accidental `noindex`; staging mode off in production.
 3. **Content fidelity:** migration gates pass; text unchanged except the approved spelling list; no commenter personal data public or in Git.
 4. **Look and feel:** owner-approved match to the reference at 1440 / 834 / 390 px; motion restored; no horizontal overflow; focus visible; reduced motion respected.
 5. **Accessibility:** axe 0 serious/critical; Lighthouse accessibility ≥ 95.
