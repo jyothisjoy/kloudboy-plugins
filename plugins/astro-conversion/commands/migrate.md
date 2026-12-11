@@ -23,7 +23,7 @@ For every kept content URL of an enabled type in `docs/url-inventory.csv`, read 
 - one call at a time;
 - **only** these read tools and the preflight allowlist. Never call a tool whose name contains create, update, delete, set, replace, upload, insert, sync, link, purge, regenerate, restore or reply.
 
-Write `migration/raw/wp/<lang>/<slug>.json` (`<lang>` is the item's language code, the default language too) with `{ "title", "date", "excerpt", "terms": {<taxonomy>: [slugs]}, "meta": {<metahotels-core meta keys>} }`. Never write author emails, user data or unrelated meta. Append each tool name called to `docs/preflight/mcp-calls.log`.
+Write `migration/raw/wp/<lang>/<slug>.json` (`<lang>` is the item's language code, the default language too) with `{ "title", "date", "excerpt", "terms": {<taxonomy>: [slugs]}, "meta": {<metahotels-core meta keys>} }`. Record `_selected_hotel` as the **slug** of that hotel (look the ID up with `get-post`), not its ID: the distro links references by slug (distro contract §4). Never write author emails, user data or unrelated meta. Append each tool name called to `docs/preflight/mcp-calls.log`.
 
 **Comments**: only if `scope.comments` is yes. Read approved comments with `list-comments` and write `migration/raw/comments.json` (gitignored). Each comment keeps only post slug, parent, author display name, date and text. Never record email, IP, website or user agent. Skip pingbacks and trackbacks. Anonymise names that contain an email address.
 
@@ -39,15 +39,15 @@ It reports their JSON output unchanged.
 
 Brief `builder`. It does the following:
 1. Apply the approved spelling list from `docs/content-rules.md` to the payloads' text, exact matches only. It lists each change made in `docs/spelling-applied.csv`.
-2. Back up and import: `pg_dump` to `migration/backups/migrate-<date>.sql`, then `npm run distro:import -- migration/out --backup-taken`. Comments, if scoped, go in with the importer's comments option. The import must report 0 failures and every media URL mapped.
+2. Back up and import: `pg_dump` to `migration/backups/migrate-<date>.sql`, then `npm run distro:import -- migration/out --backup-taken`. Comments, if scoped, go in with the importer's comments option. The import must report 0 failures and every media URL mapped (media already broken on the live site excepted). Check `ignoredFields`: a metahotels-core field listed there means the payload key is misspelt.
 3. Rebuild and start the site. Run `node "S/migrate-verify.mjs" --base http://localhost:4321`.
 4. Fix what the gates find:
    - extraction bugs go into the converter run (re-extract, re-import after a new backup);
    - never fix a gate by editing the expected values.
 5. Load staging, once the local gates pass:
-   - The owner creates an import token in the staging admin and pastes it into the local `.env` as `IMPORT_TOKEN` themselves; never ask for it in chat.
+   - The owner creates an import token in the staging admin (scopes in distro contract §3) and pastes it into the local `.env` as `IMPORT_TOKEN` themselves; never ask for it in chat.
    - Back up staging (Dokploy database backup).
-   - Run `npm run distro:push -- https://<staging> migration/out`.
+   - Run `npm run distro:push -- https://<staging> migration/out`. It reports items already on staging as `updated`; that is expected.
    - Run `node "S/migrate-verify.mjs" --base https://<staging>`.
 6. Write the **strict one-off check** the runbook asks for: compare every post's text character by character, ignoring whitespace, and save it as `scripts/strict-compare.mjs` in the project.
 

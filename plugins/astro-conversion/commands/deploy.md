@@ -23,14 +23,13 @@ Then use the Dokploy MCP. Use create and read tools only, and touch nothing outs
    - Add a temporary hostname (e.g. `new.<domain>`) with HTTPS. The real domain is added in `launch`.
 2. Set up backups:
    - a **database backup** of the Postgres service to the destination, every night with retention;
-   - a **volume backup** of the media volume, if media is stored on a volume.
+   - a **volume backup** of the media volume (`/app/uploads`).
 
 ## 2. Secrets (gate G7: the owner)
 
 The **owner** enters every secret in Dokploy themselves:
-- the database URL;
-- `EMDASH_SITE_URL` (the production origin);
-- the encryption key, which they also store in their password manager;
+- the database URL (`DATABASE_URL`);
+- the encryption key (`EMDASH_ENCRYPTION_KEY`), which they also store in their password manager;
 - the OAuth app;
 - the import token;
 - the feature keys.

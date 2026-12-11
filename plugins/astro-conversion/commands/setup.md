@@ -18,7 +18,7 @@ Name anything missing and stop. Then run `STATE start setup`.
 
 ## 1. Pick the distro version
 
-The distro repository is in the state file (`site.repo` is the project's own repo; the distro is D14's `MetaXemdash`). Ask the owner for its location only if neither `C:\WorkingTree\MetaXemdash` nor a remote URL they give you exists. List its tags (`git ls-remote --tags <repo>`) and take the newest `vX.Y.Z`.
+The distro is D14's `MetaXemdash`, at `https://github.com/jyothisjoy/MetaXemdash` (D19; `site.repo` in the state file is the project's own repo). Use the local copy `C:\WorkingTree\MetaXemdash` only if the remote cannot be reached. List its tags (`git ls-remote --tags <repo>`) and take the newest `vX.Y.Z`.
 
 If it has **no tags**, the distro is not released yet. Run `STATE fail setup --reason "distro has no release tag"`, tell the owner, and stop.
 
@@ -59,11 +59,12 @@ Do nothing until they answer. Then:
 1. Push the project to its remote, after the owner says yes. Check the commits first: no AI attribution and no `.env`.
 2. With the Dokploy MCP, create a project `<site>-staging` containing:
    - a PostgreSQL 16 service;
-   - an application built from the repo's Dockerfile, with the staging domain and HTTPS;
-   - a health check on `/healthz`.
+   - an application built from the repo's Dockerfile, with the staging domain and HTTPS and a volume mounted on `/app/uploads` (the media);
+   - a health check on `/healthz`;
+   - `npm run db:migrate` run in the app container before its first start (distro contract §3).
 
    Use create tools only; never touch other projects.
-3. The **owner** enters the environment values in Dokploy (the database URL from the Postgres service page, `EMDASH_SITE_URL`, generated secrets). Never ask for them in chat, and never read them back from the MCP.
+3. The **owner** enters the environment values in Dokploy: `DATABASE_URL` (from the Postgres service page) and `EMDASH_ENCRYPTION_KEY` (generated with `npx emdash secrets generate`). The site origin is in `metahotels.config.json`, not an environment value. Never ask for them in chat, and never read them back from the MCP.
 4. Write `docs/environments.md`: the local, staging and (later) production URLs, the Dokploy project names and the distro tag. No secrets. Later commands read the staging URL from it.
 5. Deploy, then check that `https://<staging>/healthz` answers 200 and every page sends `noindex` (staging mode is on).
 

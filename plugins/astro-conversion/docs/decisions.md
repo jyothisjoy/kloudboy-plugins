@@ -4,6 +4,25 @@ Decisions taken while turning [`runbook.md`](runbook.md) into the plugin. Newest
 
 ---
 
+## D19 — The distro is released; contract details from building it (12 Dec 2026)
+
+The MetaHotels distro is built and released: `https://github.com/jyothisjoy/MetaXemdash`, tags `v2.0.0` and `v2.0.1` (the owner chose 2.0.0 for the first release). This replaces D14's "no remote yet"; `setup` takes the newest tag. Building it to [`distro-contract.md`](distro-contract.md) fixed these details, now in the contract:
+- payload collections are the WordPress post types, except `posts` and `pages`;
+- hierarchical items name their parent as `data.parent` (`{ ref, slug }`), like `selected_hotel`, which `migrate` records as the hotel's slug;
+- the home page is the `pages` item with slug `home`;
+- `--image-map` on import and push; `image-map.csv` may carry `alt,status`;
+- `IMPORT_TOKEN` scopes, plus `settings:manage` for redirects;
+- `distro:push` reports existing items as `updated` (the site keeps no import fingerprints);
+- an empty `blogPrefix` puts posts at `/{slug}`;
+- `contract:check` proves a running site against the contract;
+- at run time: `DATABASE_URL`, `EMDASH_ENCRYPTION_KEY`, a volume on `/app/uploads`, and `db:migrate` before the first start.
+
+## D18 — Integrations live in the distro, edited by editors in the admin (12 Dec 2026)
+
+The owner wants editors to change integration settings themselves, as they do today in WordPress (metahotels-core's MetaHotels settings and Brevo pages). So the D10 integrations become part of the distro as EmDash admin settings and collections (Brevo, reCAPTCHA, popups, Mirai, 123compare, forms, search), each off while its settings are empty, with secrets encrypted by `EMDASH_ENCRYPTION_KEY`. They arrive in distro releases after `v2.0.1`. Until a release lists a feature in its README, `integrate` builds that feature in the project to the same checklist; once it does, `integrate` switches it on, configures it and styles it instead.
+
+---
+
 ## D17 — Multilingual sites move with every language (11 Dec 2026)
 
 Found on the first pilot (a hotel site in seven languages through Polylang, one of them Arabic, right-to-left). Every language the site serves moves, at the same URLs: the default language as it is today (usually without a prefix) and each other language under its `/<lang>/` prefix. Translations stay linked to each other, and each page keeps its `<html lang>`, its direction (`rtl` for Arabic) and its hreflang alternates.

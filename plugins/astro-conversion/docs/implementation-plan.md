@@ -45,7 +45,7 @@ Checks used throughout:
 
 ## Slice 4 — Setup and migrate
 
-The distro (`MetaXemdash`, D14) is built to [`distro-contract.md`](distro-contract.md) (D16, proposed) and proved by its own spike (runbook §6.0). Until it has a release tag, `setup` stops with "distro has no release tag".
+The distro (`MetaXemdash`, D14, D19) is built to [`distro-contract.md`](distro-contract.md) (D16, approved) and released as `v2.0.1`; its own `contract:check` proves the contract. `setup` takes the newest tag.
 
 | # | Task | Check |
 |---|---|---|

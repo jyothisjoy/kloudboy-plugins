@@ -1,6 +1,6 @@
 {
   "name": "astro-conversion",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Move a MetaHotels WordPress/Elementor site to Astro + EmDash on Dokploy with PostgreSQL, one command per phase, each ending at an owner gate, with a status sidebar always visible.",
   "author": {
     "name": "Kloudboy Technologies"

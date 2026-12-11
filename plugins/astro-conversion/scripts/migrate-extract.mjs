@@ -26,6 +26,13 @@ const langCodes = Object.keys(state.scope.languages ?? { [defaultLang]: true });
 const enabled = COLLECTIONS.filter((c) => c === 'post' || c === 'page' || state.scope.contentTypes?.[c]);
 const wanted = flags.types ? flags.types.split(',').filter((t) => enabled.includes(t)) : enabled;
 const limit = flags.limit ? Number(flags.limit) : Infinity;
+// Distro collection names (contract §4): WordPress post types, except posts and pages.
+const COLLECTION_OF = { post: 'posts', page: 'pages' };
+// Hierarchical types name their parent (contract §4); reference fields point at a hotel by slug.
+const HIERARCHICAL = ['page', 'facility', 'destination'];
+const REFERENCES = { selected_hotel: 'hotel' };
+const patterns = fs.existsSync('metahotels.config.json') ? JSON.parse(fs.readFileSync('metahotels.config.json', 'utf8')).urlPatterns ?? {} : {};
+const prefixLength = (type) => (patterns[type] ? patterns[type].split('/').filter((p) => p && p !== '{slug}').length : type === 'page' ? 0 : 1);
 const delay = Number(flags.delay ?? 500);
 
 const seo = JSON.parse(fs.readFileSync(path.join('docs', 'seo-metadata.json'), 'utf8'));
@@ -122,6 +129,8 @@ try {
       const wpFile = path.join('migration', 'raw', 'wp', lang, `${slug}.json`);
       const wp = fs.existsSync(wpFile) ? JSON.parse(fs.readFileSync(wpFile, 'utf8')) : {};
       const fields = Object.fromEntries(Object.entries(wp.meta ?? {}).map(([k, v]) => [k.replace(/^_/, '').replace(/_meta_key$/, ''), v]));
+      for (const [k, target] of Object.entries(REFERENCES)) if (fields[k] && typeof fields[k] !== 'object') fields[k] = { ref: target, slug: String(fields[k]) };
+      if (HIERARCHICAL.includes(row.type) && parts.length > prefixLength(row.type)) fields.parent = { ref: COLLECTION_OF[row.type] ?? row.type, slug: parts.at(-1) };
       for (const img of r.images) {
         if (new URL(img.src).origin !== origin) continue;
         if (!assets.has(img.src)) assets.set(img.src, { url: img.src, file: fileFor(img.src), alt: img.alt });
@@ -130,7 +139,7 @@ try {
       const og = meta.og?.image && new URL(meta.og.image).origin === origin ? meta.og.image : null;
       if (og && !assets.has(og)) assets.set(og, { url: og, file: fileFor(og), alt: '' });
       const payload = {
-        collection: row.type,
+        collection: COLLECTION_OF[row.type] ?? row.type,
         slug,
         lang,
         translationKey,
@@ -143,11 +152,11 @@ try {
         oldUrl: row.old_url,
         words: r.text.split(' ').length,
       };
-      fs.mkdirSync(path.join('migration', 'out', row.type, lang), { recursive: true });
-      fs.writeFileSync(path.join('migration', 'out', row.type, lang, `${slug}.json`), JSON.stringify(payload, null, 2) + '\n');
+      fs.mkdirSync(path.join('migration', 'out', payload.collection, lang), { recursive: true });
+      fs.writeFileSync(path.join('migration', 'out', payload.collection, lang, `${slug}.json`), JSON.stringify(payload, null, 2) + '\n');
       report.count++;
       if (r.notes.length || r.leftovers.length) report.unfaithful.push({ url: row.old_url, notes: [...new Set(r.notes)], leftovers: r.leftovers });
-      process.stderr.write(`${row.type}/${lang}/${slug}\n`);
+      process.stderr.write(`${payload.collection}/${lang}/${slug}\n`);
     } catch (e) {
       report.failed.push({ url: row.old_url, error: e.message });
     }
